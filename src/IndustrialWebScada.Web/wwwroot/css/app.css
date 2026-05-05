@@ -1,0 +1,60 @@
+:root {
+    --sidebar-width: 250px;
+}
+
+.page {
+    display: flex;
+    height: 100vh;
+}
+
+.sidebar {
+    width: var(--sidebar-width);
+    background: #1a1a2e;
+    color: white;
+    flex-shrink: 0;
+    overflow-y: auto;
+}
+
+.sidebar .nav-link {
+    color: rgba(255,255,255,0.7);
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+    color: white;
+    background: rgba(255,255,255,0.1);
+}
+
+main {
+    flex: 1;
+    overflow-y: auto;
+    background: #f8f9fa;
+}
+
+.top-row {
+    background: white;
+    border-bottom: 1px solid #dee2e6;
+    padding: 0.75rem 1.5rem;
+}
+
+.card-header {
+    font-size: 0.95rem;
+}
+
+.border-danger {
+    animation: alarm-pulse 1.5s ease-in-out infinite;
+}
+
+@@keyframes alarm-pulse {
+    0%, 100% { background-color: rgba(220,53,69,0.05); }
+    50% { background-color: rgba(220,53,69,0.15); }
+}
+
+.table th {
+    white-space: nowrap;
+}

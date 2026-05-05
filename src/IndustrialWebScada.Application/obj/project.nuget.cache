@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "LY18WgtBiBA=",
+  "success": true,
+  "projectFilePath": "D:\\003Develop\\006WebScada\\IndustrialWebScada\\src\\IndustrialWebScada.Application\\IndustrialWebScada.Application.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\suwen\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\8.0.2\\microsoft.extensions.dependencyinjection.abstractions.8.0.2.nupkg.sha512",
+    "C:\\Users\\suwen\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\8.0.2\\microsoft.extensions.logging.abstractions.8.0.2.nupkg.sha512"
+  ],
+  "logs": []
+}

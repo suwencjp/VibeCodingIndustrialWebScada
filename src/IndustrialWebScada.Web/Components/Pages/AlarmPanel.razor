@@ -1,0 +1,104 @@
+@page "/alarms"
+@rendermode InteractiveServer
+@using IndustrialWebScada.Application
+@using IndustrialWebScada.Core.Models
+@inject IAlarmRepository AlarmRepo
+
+<PageTitle>报警记录 - SCADA</PageTitle>
+
+<h3>报警记录</h3>
+
+<div class="mb-3">
+    <button class="btn btn-sm btn-outline-primary" @onclick="LoadActive">活跃报警</button>
+    <button class="btn btn-sm btn-outline-secondary" @onclick="LoadRecent">最近报警</button>
+</div>
+
+@if (_alarms.Count > 0)
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-sm">
+            <thead>
+                <tr>
+                    <th>时间</th>
+                    <th>点位</th>
+                    <th>类型</th>
+                    <th>级别</th>
+                    <th>信息</th>
+                    <th>值</th>
+                    <th>阈值</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in _alarms)
+                {
+                    var rowClass = a.Severity switch
+                    {
+                        AlarmSeverity.Emergency => "table-danger",
+                        AlarmSeverity.Critical => "table-warning",
+                        _ => ""
+                    };
+                    <tr class="@rowClass">
+                        <td>@a.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@a.TagId</td>
+                        <td>@a.Type</td>
+                        <td>@a.Severity</td>
+                        <td>@a.Message</td>
+                        <td>@a.TriggerValue.ToString("F2")</td>
+                        <td>@a.Threshold.ToString("F2")</td>
+                        <td>
+                            @if (a.IsCleared)
+                            {
+                                <span class="badge bg-secondary">已解除</span>
+                            }
+                            else if (a.IsAcknowledged)
+                            {
+                                <span class="badge bg-info">已确认</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">活跃</span>
+                            }
+                        </td>
+                        <td>
+                            @if (!a.IsAcknowledged)
+                            {
+                                <button class="btn btn-sm btn-outline-success" @onclick="() => AckAsync(a.Id)">确认</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">暂无报警记录</div>
+}
+
+@code {
+    private List<AlarmRecord> _alarms = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadActive();
+    }
+
+    private async Task LoadActive()
+    {
+        _alarms = await AlarmRepo.GetActiveAsync();
+    }
+
+    private async Task LoadRecent()
+    {
+        _alarms = await AlarmRepo.QueryAsync(DateTime.UtcNow.AddHours(-24), DateTime.UtcNow);
+    }
+
+    private async Task AckAsync(int id)
+    {
+        await AlarmRepo.AcknowledgeAsync(id, "operator");
+        await LoadActive();
+    }
+}

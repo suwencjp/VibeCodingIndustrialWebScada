@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/IndustrialWebScada.Application/IndustrialWebScada.Application.csproj" />
+    <Project Path="src/IndustrialWebScada.BackgroundServices/IndustrialWebScada.BackgroundServices.csproj" />
+    <Project Path="src/IndustrialWebScada.Core/IndustrialWebScada.Core.csproj" />
+    <Project Path="src/IndustrialWebScada.Drivers/IndustrialWebScada.Drivers.csproj" />
+    <Project Path="src/IndustrialWebScada.Infrastructure/IndustrialWebScada.Infrastructure.csproj" />
+    <Project Path="src/IndustrialWebScada.Web/IndustrialWebScada.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IndustrialWebScada.Drivers.Tests/IndustrialWebScada.Drivers.Tests.csproj" />
+  </Folder>
+</Solution>

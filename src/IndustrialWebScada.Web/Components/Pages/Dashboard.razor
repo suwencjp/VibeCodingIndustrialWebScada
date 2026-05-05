@@ -1,0 +1,71 @@
+@page "/"
+@rendermode InteractiveServer
+@using IndustrialWebScada.Application
+@using IndustrialWebScada.Core.Configuration
+@using IndustrialWebScada.Core.Models
+@inject TagValueStore Store
+@inject ScadaConfig Config
+@implements IDisposable
+
+<PageTitle>实时总览 - SCADA</PageTitle>
+
+<h3>设备实时数据</h3>
+
+<p class="text-muted small">数据点数: @_storeCount | 上次刷新: @_lastRefresh</p>
+
+@foreach (var device in Config.Devices)
+{
+    <div class="card mb-3">
+        <div class="card-header bg-primary text-white d-flex justify-content-between">
+            <span><strong>@device.Name</strong> (@device.DeviceId)</span>
+            <span class="badge bg-light text-dark">@device.Protocol</span>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                @foreach (var tag in device.Tags)
+                {
+                    var val = Store.Get(tag.TagId);
+                    var valueStr = val?.Value?.ToString() ?? "--";
+                    var isGood = val?.Quality == QualityCode.Good;
+                    var qualityClass = isGood ? "text-success" : "text-danger";
+                    var qualityText = val?.Quality.ToString() ?? "N/A";
+                    var borderColor = isGood ? "border-success" : "border-danger";
+
+                    <div class="col-md-3 col-sm-6 mb-2">
+                        <div class="border rounded p-2 @borderColor">
+                            <div class="small text-muted">@tag.Name</div>
+                            <div class="fs-4 fw-bold @qualityClass">
+                                @valueStr <span class="small text-muted">@tag.Unit</span>
+                            </div>
+                            <div class="small">
+                                <span class="badge bg-@(isGood ? "success" : "danger")">@qualityText</span>
+                                <span class="text-muted ms-1">@(val?.Timestamp.ToLocalTime().ToString("HH:mm:ss") ?? "--")</span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private Timer? _timer;
+    private int _storeCount;
+    private string _lastRefresh = "--";
+
+    protected override void OnInitialized()
+    {
+        _timer = new Timer(_ =>
+        {
+            _storeCount = Store.GetAll().Count;
+            _lastRefresh = DateTime.Now.ToString("HH:mm:ss");
+            InvokeAsync(StateHasChanged);
+        }, null, 1000, 1000);
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

@@ -1,0 +1,11 @@
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\IndustrialWebScada.Core.GeneratedMSBuildEditorConfig.editorconfig
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\IndustrialWebScada.Core.AssemblyInfoInputs.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\IndustrialWebScada.Core.AssemblyInfo.cs
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\IndustrialWebScada.Core.csproj.CoreCompileInputs.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\bin\Debug\net8.0\IndustrialWebScada.Core.deps.json
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\bin\Debug\net8.0\IndustrialWebScada.Core.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\bin\Debug\net8.0\IndustrialWebScada.Core.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\IndustrialWebScada.Core.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\refint\IndustrialWebScada.Core.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\IndustrialWebScada.Core.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Core\obj\Debug\net8.0\ref\IndustrialWebScada.Core.dll

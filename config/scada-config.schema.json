@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "Scada": {
+      "type": "object",
+      "properties": {
+        "Devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["DeviceId", "Name", "Protocol", "Tags"],
+            "properties": {
+              "DeviceId": { "type": "string" },
+              "Name": { "type": "string" },
+              "Protocol": { "type": "string", "enum": ["ModbusTcp", "S7", "OpcUa"] },
+              "ModbusTcp": {
+                "type": "object",
+                "properties": {
+                  "Host": { "type": "string" },
+                  "Port": { "type": "integer" },
+                  "UnitId": { "type": "integer" },
+                  "TimeoutMs": { "type": "integer" },
+                  "RetryCount": { "type": "integer" }
+                }
+              },
+              "Tags": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["TagId", "Name", "DataType", "Address"],
+                  "properties": {
+                    "TagId": { "type": "string" },
+                    "Name": { "type": "string" },
+                    "DataType": { "type": "string", "enum": ["Int16", "Int32", "UInt16", "Float32", "Bool"] },
+                    "Address": { "type": "integer" },
+                    "RegisterCount": { "type": "integer" },
+                    "Unit": { "type": "string" },
+                    "ScanRateMs": { "type": "integer" },
+                    "EnableHistory": { "type": "boolean" },
+                    "Deadband": { "type": "number" },
+                    "AlarmRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["RuleId", "Type", "Threshold", "Severity"],
+                        "properties": {
+                          "RuleId": { "type": "string" },
+                          "Type": { "type": "string", "enum": ["High", "HighHigh", "Low", "LowLow", "StateChange", "Deviation"] },
+                          "Threshold": { "type": "number" },
+                          "Severity": { "type": "string", "enum": ["Emergency", "Critical", "Warning", "Info"] },
+                          "DeadbandPercent": { "type": "number" },
+                          "DelaySeconds": { "type": "integer" },
+                          "Message": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "MqttPublishers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["BrokerId", "Host", "Port"],
+            "properties": {
+              "BrokerId": { "type": "string" },
+              "Host": { "type": "string" },
+              "Port": { "type": "integer" },
+              "Username": { "type": "string" },
+              "Password": { "type": "string" },
+              "ClientId": { "type": "string" },
+              "TopicPrefix": { "type": "string" },
+              "PublishIntervalMs": { "type": "integer" },
+              "Enabled": { "type": "boolean" }
+            }
+          }
+        },
+        "History": {
+          "type": "object",
+          "properties": {
+            "StorageType": { "type": "string", "enum": ["SQLite", "PostgreSQL"] },
+            "ConnectionString": { "type": "string" },
+            "ArchiveIntervalSeconds": { "type": "integer" },
+            "RetentionDays": { "type": "integer" }
+          }
+        }
+      }
+    }
+  }
+}

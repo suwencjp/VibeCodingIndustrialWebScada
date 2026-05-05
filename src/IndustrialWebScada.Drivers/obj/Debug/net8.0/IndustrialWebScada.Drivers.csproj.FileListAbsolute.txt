@@ -1,0 +1,15 @@
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\bin\Debug\net8.0\IndustrialWebScada.Drivers.deps.json
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\bin\Debug\net8.0\IndustrialWebScada.Drivers.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\bin\Debug\net8.0\IndustrialWebScada.Drivers.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\bin\Debug\net8.0\IndustrialWebScada.Core.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\bin\Debug\net8.0\IndustrialWebScada.Core.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\IndustrialWebScada.Drivers.csproj.AssemblyReference.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\IndustrialWebScada.Drivers.GeneratedMSBuildEditorConfig.editorconfig
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\IndustrialWebScada.Drivers.AssemblyInfoInputs.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\IndustrialWebScada.Drivers.AssemblyInfo.cs
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\IndustrialWebScada.Drivers.csproj.CoreCompileInputs.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\Industri.E3D58753.Up2Date
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\IndustrialWebScada.Drivers.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\refint\IndustrialWebScada.Drivers.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\IndustrialWebScada.Drivers.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Drivers\obj\Debug\net8.0\ref\IndustrialWebScada.Drivers.dll

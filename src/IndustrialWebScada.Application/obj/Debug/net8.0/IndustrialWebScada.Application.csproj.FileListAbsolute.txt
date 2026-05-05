@@ -1,0 +1,15 @@
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\IndustrialWebScada.Application.csproj.AssemblyReference.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\IndustrialWebScada.Application.GeneratedMSBuildEditorConfig.editorconfig
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\IndustrialWebScada.Application.AssemblyInfoInputs.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\IndustrialWebScada.Application.AssemblyInfo.cs
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\IndustrialWebScada.Application.csproj.CoreCompileInputs.cache
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\bin\Debug\net8.0\IndustrialWebScada.Application.deps.json
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\bin\Debug\net8.0\IndustrialWebScada.Application.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\bin\Debug\net8.0\IndustrialWebScada.Application.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\bin\Debug\net8.0\IndustrialWebScada.Core.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\bin\Debug\net8.0\IndustrialWebScada.Core.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\Industri.CB56BDEA.Up2Date
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\IndustrialWebScada.Application.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\refint\IndustrialWebScada.Application.dll
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\IndustrialWebScada.Application.pdb
+D:\003Develop\006WebScada\IndustrialWebScada\src\IndustrialWebScada.Application\obj\Debug\net8.0\ref\IndustrialWebScada.Application.dll

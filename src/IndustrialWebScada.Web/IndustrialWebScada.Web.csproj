@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>IndustrialWebScada.Web</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IndustrialWebScada.Core\IndustrialWebScada.Core.csproj" />
+    <ProjectReference Include="..\IndustrialWebScada.Drivers\IndustrialWebScada.Drivers.csproj" />
+    <ProjectReference Include="..\IndustrialWebScada.Application\IndustrialWebScada.Application.csproj" />
+    <ProjectReference Include="..\IndustrialWebScada.Infrastructure\IndustrialWebScada.Infrastructure.csproj" />
+    <ProjectReference Include="..\IndustrialWebScada.BackgroundServices\IndustrialWebScada.BackgroundServices.csproj" />
+  </ItemGroup>
+
+</Project>
