@@ -1,0 +1,32 @@
+<div class="pump-mini-card">
+    <div class="pump-icon @GetStateClass()">
+        @GetIconText()
+    </div>
+    <div class="pump-mini-info">
+        @if (Frequency > 0)
+        {
+            <div class="pump-freq">@Frequency.ToString("F1") Hz</div>
+        }
+        <div>@GetStatusText()</div>
+    </div>
+</div>
+
+@code {
+    private string GetStateClass() => State switch
+    {
+        PumpState.Stopped => "stopped",
+        PumpState.Running => "running",
+        PumpState.Fault => "fault",
+        _ => "stopped"
+    };
+
+    private string GetIconText() => $"P{PumpIndex}";
+
+    private string GetStatusText() => State switch
+    {
+        PumpState.Stopped => "停止",
+        PumpState.Running => "运行",
+        PumpState.Fault => "故障",
+        _ => "--"
+    };
+}

@@ -1,0 +1,247 @@
+@using IndustrialWebScada.Core.Models
+@using IndustrialWebScada.Application
+
+<div class="level-tank-container">
+    @if (!string.IsNullOrEmpty(Title))
+    {
+        <h5 style="margin: 0 0 1rem 0; font-size: 1rem; color: var(--text-secondary); letter-spacing: 0.5px;">@Title</h5>
+    }
+    
+    <div class="large-tank">
+        <div class="large-tank-fill @(IsOverLimit ? "over-limit" : "")" 
+             style="height: @GetPercent()%; transition: height 1s cubic-bezier(0.4, 0, 0.2, 1);">
+        </div>
+        
+        <div class="tank-level-display">
+            <div class="tank-level-value @(IsOverLimit ? "over-limit" : "")" style="@GetLevelStyle()">
+                @CurrentValue.ToString("F2")
+            </div>
+            <div class="tank-level-unit">@Unit</div>
+        </div>
+        
+        <div class="tank-level-marks">
+            @foreach (var mark in Marks)
+            {
+                var isActive = mark.IsStart ? CurrentValue >= mark.Value : CurrentValue <= mark.Value;
+                var label = $"{mark.Label} {mark.Value:F2}{Unit}";
+                <div class="tank-mark @(mark.IsStart ? "on-pump" : "off-pump") @(isActive ? "active" : "inactive")"
+                     style="bottom: @GetMarkPercent(mark.Value)%;"
+                     data-label="@label">
+                </div>
+            }
+        </div>
+        
+        <div style="position: absolute; right: 10px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 5px 0;">
+            <span style="font-size: 0.65rem; color: var(--text-muted);">@MaxValue.ToString("F1")</span>
+            <span style="font-size: 0.65rem; color: var(--text-muted);">@((MaxValue * 0.75).ToString("F1"))</span>
+            <span style="font-size: 0.65rem; color: var(--text-muted);">@((MaxValue * 0.5).ToString("F1"))</span>
+            <span style="font-size: 0.65rem; color: var(--text-muted);">@((MaxValue * 0.25).ToString("F1"))</span>
+            <span style="font-size: 0.65rem; color: var(--text-muted);">0</span>
+        </div>
+    </div>
+    
+    @if (ShowLegend && Marks.Any())
+    {
+        <div class="level-markers" style="margin-top: 1rem; justify-content: center;">
+            @foreach (var mark in Marks)
+            {
+                <div class="level-marker @(mark.IsStart ? "on" : "off")">
+                    <span class="mark-line @(mark.IsStart ? "on-pump" : "off-pump")"></span>
+                    <span>@mark.Label</span>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .level-tank-container {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .level-tank-container::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        opacity: 0.5;
+    }
+
+    .large-tank {
+        width: 100%;
+        height: 300px;
+        background: var(--bg-surface);
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .large-tank-fill {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: linear-gradient(180deg, rgba(0, 229, 255, 0.8), rgba(0, 119, 170, 0.6));
+        transition: height 1s cubic-bezier(0.4, 0, 0.2, 1);
+        border-radius: 0 0 8px 8px;
+    }
+
+    .large-tank-fill::before {
+        content: '';
+        position: absolute;
+        top: -10px;
+        left: 0;
+        right: 0;
+        height: 20px;
+        background: linear-gradient(180deg, rgba(0, 229, 255, 0.3), transparent);
+        animation: large-wave 3s ease-in-out infinite;
+    }
+
+    .large-tank-fill.over-limit {
+        background: linear-gradient(180deg, rgba(255, 77, 79, 0.8), rgba(170, 51, 53, 0.6));
+    }
+
+    .large-tank-fill.over-limit::before {
+        background: linear-gradient(180deg, rgba(255, 77, 79, 0.3), transparent);
+    }
+
+    @@keyframes large-wave {
+        0%, 100% { transform: translateY(0) scaleY(1); }
+        50% { transform: translateY(5px) scaleY(0.8); }
+    }
+
+    .tank-level-display {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        z-index: 2;
+        background: rgba(0, 0, 0, 0.6);
+        padding: 1rem 1.5rem;
+        border-radius: 8px;
+        backdrop-filter: blur(5px);
+    }
+
+    .tank-level-value {
+        font-size: 2.8rem;
+        font-weight: 800;
+        color: var(--accent);
+        text-shadow: 0 0 20px rgba(0, 229, 255, 0.5);
+        line-height: 1;
+    }
+
+    .tank-level-value.over-limit {
+        color: var(--red);
+        text-shadow: 0 0 20px rgba(255, 77, 79, 0.5);
+        animation: level-pulse 1.5s ease-in-out infinite;
+    }
+
+    @@keyframes level-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+    }
+
+    .tank-level-unit {
+        font-size: 1rem;
+        color: var(--text-muted);
+        margin-top: 0.3rem;
+    }
+
+    .tank-level-marks {
+        position: absolute;
+        left: 10px;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+    }
+
+    .tank-mark {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        height: 2px;
+        transform: translateY(50%);
+        transition: all 0.3s ease;
+    }
+
+    .tank-mark::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 15px;
+        top: -8px;
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .tank-mark.on-pump {
+        background: var(--green);
+        box-shadow: var(--glow-green);
+    }
+
+    .tank-mark.off-pump {
+        background: var(--red);
+        box-shadow: var(--glow-red);
+    }
+
+    .tank-mark.active {
+        opacity: 1;
+        height: 3px;
+    }
+
+    .tank-mark.inactive {
+        opacity: 0.5;
+    }
+
+    @@media (max-width: 768px) {
+        .large-tank { height: 200px; }
+        .tank-level-value { font-size: 2rem; }
+    }
+</style>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public double CurrentValue { get; set; }
+    [Parameter] public double MaxValue { get; set; } = 10.0;
+    [Parameter] public string Unit { get; set; } = "m";
+    [Parameter] public bool IsOverLimit { get; set; }
+    [Parameter] public bool ShowLegend { get; set; } = true;
+    [Parameter] public List<LevelMark> Marks { get; set; } = new();
+
+    private double GetPercent()
+    {
+        if (MaxValue <= 0) return 0;
+        return Math.Min(100, Math.Max(0, CurrentValue / MaxValue * 100));
+    }
+
+    private double GetMarkPercent(double value)
+    {
+        if (MaxValue <= 0) return 0;
+        return Math.Min(100, Math.Max(0, value / MaxValue * 100));
+    }
+
+    private string GetLevelStyle()
+    {
+        if (IsOverLimit)
+            return "color: var(--red); text-shadow: 0 0 20px rgba(255, 77, 79, 0.5);";
+        return "";
+    }
+
+    public class LevelMark
+    {
+        public double Value { get; set; }
+        public string Label { get; set; } = "";
+        public bool IsStart { get; set; }
+    }
+}

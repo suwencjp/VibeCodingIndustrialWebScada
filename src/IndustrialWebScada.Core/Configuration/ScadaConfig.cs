@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace IndustrialWebScada.Core.Configuration;
 
 public class ScadaConfig
@@ -6,6 +8,31 @@ public class ScadaConfig
     public List<DeviceConfig> Devices { get; set; } = new();
     public List<MqttPublisherConfig> MqttPublishers { get; set; } = new();
     public HistoryConfig History { get; set; } = new();
+}
+
+/// <summary>设备列表条目（devices.json 中的设备）</summary>
+public class DeviceEntry
+{
+    public string DeviceId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Template { get; set; } = string.Empty;
+    public ModbusTcpDriverConfig? ModbusTcp { get; set; }
+    public bool EnableScan { get; set; } = true;
+}
+
+/// <summary>设备列表文件（config/devices.json）</summary>
+public class DeviceListConfig
+{
+    public List<DeviceEntry> Devices { get; set; } = new();
+}
+
+/// <summary>通讯点表模板（config/device-templates/*.json）</summary>
+public class DeviceTemplateConfig
+{
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Protocol { get; set; } = "ModbusTcp";
+    public List<TagConfig> Tags { get; set; } = new();
 }
 
 public class DeviceConfig
@@ -31,7 +58,7 @@ public class TagConfig
     public string TagId { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string DataType { get; set; } = "Int16";
-    public ushort Address { get; set; }
+    public string Address { get; set; } = "000000";
     public int RegisterCount { get; set; } = 1;
     public string? RegisterType { get; set; }
     public string Unit { get; set; } = string.Empty;
@@ -39,6 +66,7 @@ public class TagConfig
     public bool EnableHistory { get; set; }
     public double? Deadband { get; set; }
     public List<AlarmRuleConfig> AlarmRules { get; set; } = new();
+    public bool EnableScan { get; set; } = true;
 }
 
 public class AlarmRuleConfig

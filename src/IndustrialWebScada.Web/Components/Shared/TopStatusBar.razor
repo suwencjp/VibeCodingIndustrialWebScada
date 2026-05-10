@@ -1,0 +1,67 @@
+@using IndustrialWebScada.Application
+@implements IDisposable
+
+<div class="sc-top-bar">
+    <div class="sc-stats-row">
+        <div class="sc-stat-item">
+            <span class="sc-stat-label">在线</span>
+            <span class="sc-stat-value sc-stat-value--online">@OnlineStations</span>
+        </div>
+        <div class="sc-stat-divider"></div>
+        <div class="sc-stat-item">
+            <span class="sc-stat-label">报警</span>
+            <span class="sc-stat-value sc-stat-value--alarm">@AlarmStations</span>
+        </div>
+        <div class="sc-stat-divider"></div>
+        <div class="sc-stat-item">
+            <span class="sc-stat-label">离线</span>
+            <span class="sc-stat-value sc-stat-value--offline">@OfflineStations</span>
+        </div>
+        <div class="sc-stat-divider"></div>
+        <div class="sc-stat-item">
+            <span class="sc-stat-label">运行泵</span>
+            <span class="sc-stat-value sc-stat-value--running">@RunningPumps</span>
+        </div>
+        <div class="sc-stat-divider"></div>
+        <div class="sc-stat-item">
+            <span class="sc-stat-label">故障泵</span>
+            <span class="sc-stat-value sc-stat-value--fault">@FaultPumps</span>
+        </div>
+        <div class="sc-stat-divider"></div>
+        <div class="sc-stat-item">
+            <span class="sc-stat-label">当前时间</span>
+            <span class="sc-stat-value sc-stat-value--time">@_currentTime</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int OnlineStations { get; set; }
+    [Parameter] public int AlarmStations { get; set; }
+    [Parameter] public int OfflineStations { get; set; }
+    [Parameter] public int RunningPumps { get; set; }
+    [Parameter] public int FaultPumps { get; set; }
+
+    private string _currentTime = DateTime.Now.ToString("HH:mm:ss");
+    private Timer? _timer;
+
+    private int TotalStations => OnlineStations + AlarmStations + OfflineStations;
+
+    private string OnlinePumpStationPercentage =>
+        TotalStations > 0 ? $"{(OnlineStations * 100.0 / TotalStations):F0}%" : "0%";
+
+    protected override void OnInitialized()
+    {
+        _currentTime = DateTime.Now.ToString("HH:mm:ss");
+        _timer = new Timer(_ =>
+        {
+            _currentTime = DateTime.Now.ToString("HH:mm:ss");
+            InvokeAsync(StateHasChanged);
+        }, null, 1000, 1000);
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

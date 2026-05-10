@@ -1,0 +1,53 @@
+@using IndustrialWebScada.Core.Models
+@using IndustrialWebScada.Application
+
+<div class="psi-wrap @CssClass" title="@Tooltip">
+    <img class="psi-img"
+         src="@ImageSrc"
+         width="72"
+         height="54"
+         loading="lazy"
+         decoding="async"
+         alt="" />
+</div>
+
+@code {
+    /// <summary>资源扩展名：png / svg，对应 wwwroot/images/pumps/pump-*.{ext}</summary>
+    [Parameter] public string ImageExtension { get; set; } = "png";
+
+    [Parameter] public PumpState State { get; set; }
+
+    [Parameter] public bool IsCommunicating { get; set; } = true;
+
+    [Parameter] public int PumpIndex { get; set; }
+
+    private string CssClass => State switch
+    {
+        PumpState.Running when IsCommunicating => "psi-running",
+        PumpState.Fault when IsCommunicating => "psi-fault",
+        PumpState.Stopped when IsCommunicating => "psi-stopped",
+        _ => "psi-offline"
+    };
+
+    private string ImageSrc
+    {
+        get
+        {
+            var ext = string.IsNullOrWhiteSpace(ImageExtension) ? "svg" : ImageExtension.TrimStart('.').ToLowerInvariant();
+            if (!IsCommunicating)
+                return $"/images/pumps/pump-offline.{ext}";
+            var key = State switch
+            {
+                PumpState.Running => "running",
+                PumpState.Fault => "fault",
+                PumpState.Stopped => "stopped",
+                _ => "offline"
+            };
+            return $"/images/pumps/pump-{key}.{ext}";
+        }
+    }
+
+    private string Tooltip => IsCommunicating
+        ? $"泵{PumpIndex}: {PumpStatusHelper.GetStatusText(State)}"
+        : $"泵{PumpIndex}: 离线";
+}

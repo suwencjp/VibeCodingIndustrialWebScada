@@ -1,0 +1,336 @@
+@using IndustrialWebScada.Core.Models
+@using IndustrialWebScada.Application
+
+<div class="pump-real-card @GetStateClass()" title="@GetTooltip()">
+    <div class="pump-real-svg-wrap">
+        <svg viewBox="0 0 160 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                @* 金属渐变 - 泵体 *@
+                <linearGradient id="bodyGrad_@PumpIndex" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#5a7a94"/>
+                    <stop offset="25%" stop-color="#3d5a70"/>
+                    <stop offset="50%" stop-color="#2d4a60"/>
+                    <stop offset="75%" stop-color="#1e3a50"/>
+                    <stop offset="100%" stop-color="#15304a"/>
+                </linearGradient>
+                @* 电机渐变 *@
+                <linearGradient id="motorGrad_@PumpIndex" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#4a6070"/>
+                    <stop offset="30%" stop-color="#354858"/>
+                    <stop offset="70%" stop-color="#253848"/>
+                    <stop offset="100%" stop-color="#1a2a38"/>
+                </linearGradient>
+                @* 底座渐变 *@
+                <linearGradient id="baseGrad_@PumpIndex" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#3a4a58"/>
+                    <stop offset="100%" stop-color="#1a2830"/>
+                </linearGradient>
+                @* 管道渐变 *@
+                <linearGradient id="pipeGrad_@PumpIndex" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#506878"/>
+                    <stop offset="40%" stop-color="#3a5060"/>
+                    <stop offset="100%" stop-color="#283848"/>
+                </linearGradient>
+                @* 状态发光 *@
+                <filter id="glow_@PumpIndex">
+                    <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+                <filter id="softGlow_@PumpIndex">
+                    <feGaussianBlur stdDeviation="1.5" result="blur"/>
+                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+            </defs>
+
+            @* === 底座 === *@
+            <rect x="20" y="95" width="120" height="12" rx="2" fill="url(#baseGrad_@PumpIndex)" stroke="#1a2830" stroke-width="1"/>
+            <rect x="25" y="93" width="16" height="4" rx="1" fill="#2a3a48" stroke="#1a2830" stroke-width="0.5"/>
+            <rect x="119" y="93" width="16" height="4" rx="1" fill="#2a3a48" stroke="#1a2830" stroke-width="0.5"/>
+            @* 底座螺栓 *@
+            <circle cx="33" cy="101" r="2" fill="#1a2830" stroke="#3a4a58" stroke-width="0.5"/>
+            <circle cx="127" cy="101" r="2" fill="#1a2830" stroke="#3a4a58" stroke-width="0.5"/>
+
+            @* === 电机（左侧圆柱体） === *@
+            <rect x="18" y="48" width="60" height="44" rx="6" fill="url(#motorGrad_@PumpIndex)" stroke="#1a2a38" stroke-width="1.5"/>
+            @* 电机散热片 *@
+            @for (int i = 0; i < 6; i++)
+            {
+                var fy = 52 + i * 7;
+                <line x1="22" y1="@fy" x2="74" y2="@fy" stroke="#1a2a38" stroke-width="0.8" opacity="0.5"/>
+            }
+            @* 电机铭牌 *@
+            <rect x="30" y="60" width="36" height="18" rx="2" fill="#1a2830" stroke="#3a5060" stroke-width="0.8"/>
+            <text x="48" y="72" text-anchor="middle" font-size="7" fill="#607890" font-family="monospace">@($"M{PumpIndex}")</text>
+
+            @* === 联轴器 === *@
+            <rect x="76" y="62" width="10" height="16" rx="2" fill="#3a5060" stroke="#283848" stroke-width="1"/>
+            <line x1="79" y1="64" x2="79" y2="76" stroke="#283848" stroke-width="0.5"/>
+            <line x1="83" y1="64" x2="83" y2="76" stroke="#283848" stroke-width="0.5"/>
+
+            @* === 泵体蜗壳 === *@
+            <circle cx="110" cy="70" r="28" fill="url(#bodyGrad_@PumpIndex)" stroke="#1a2a38" stroke-width="1.5"/>
+            @* 蜗壳内圈 *@
+            <circle cx="110" cy="70" r="22" fill="none" stroke="#1e3a50" stroke-width="1" opacity="0.6"/>
+            @* 蜗壳渐开线装饰 *@
+            <path d="M110 48 Q130 52 134 70 Q130 88 110 92 Q90 88 86 70 Q90 52 110 48" fill="none" stroke="#2a4a60" stroke-width="0.8" opacity="0.4"/>
+
+            @* === 叶轮组 === *@
+            <g class="pump-impeller-real @(State == PumpState.Running ? "rotating" : "")">
+                @* 叶轮叶片 *@
+                <path d="M110 52 L118 65 L110 70 L102 65 Z" fill="@GetBladeColor()" opacity="0.85"/>
+                <path d="M128 70 L115 78 L110 70 L115 62 Z" fill="@GetBladeColor()" opacity="0.85"/>
+                <path d="M110 88 L102 75 L110 70 L118 75 Z" fill="@GetBladeColor()" opacity="0.85"/>
+                <path d="M92 70 L105 62 L110 70 L105 78 Z" fill="@GetBladeColor()" opacity="0.85"/>
+            </g>
+            @* 中心轴盖 *@
+            <circle cx="110" cy="70" r="8" fill="#1a2a38" stroke="@GetCenterRingColor()" stroke-width="1.5"/>
+            <circle cx="110" cy="70" r="4" fill="#0f1a28" stroke="@GetCenterRingColor()" stroke-width="1"/>
+
+            @* === 进口管（顶部） === *@
+            <rect x="102" y="20" width="16" height="24" rx="3" fill="url(#pipeGrad_@PumpIndex)" stroke="#1a2a38" stroke-width="1"/>
+            @* 进口法兰 *@
+            <rect x="98" y="18" width="24" height="6" rx="2" fill="#3a5060" stroke="#283848" stroke-width="1"/>
+            <circle cx="103" cy="21" r="1.5" fill="#1a2830" stroke="#4a6070" stroke-width="0.5"/>
+            <circle cx="117" cy="21" r="1.5" fill="#1a2830" stroke="#4a6070" stroke-width="0.5"/>
+            @* 进口箭头 *@
+            <polygon points="110,12 106,16 114,16" fill="@GetPipeArrowColor()" opacity="0.7"/>
+
+            @* === 出口管（右侧） === *@
+            <rect x="136" y="62" width="20" height="16" rx="3" fill="url(#pipeGrad_@PumpIndex)" stroke="#1a2a38" stroke-width="1"/>
+            @* 出口法兰 *@
+            <rect x="152" y="59" width="6" height="22" rx="2" fill="#3a5060" stroke="#283848" stroke-width="1"/>
+            <circle cx="155" cy="63" r="1.5" fill="#1a2830" stroke="#4a6070" stroke-width="0.5"/>
+            <circle cx="155" cy="77" r="1.5" fill="#1a2830" stroke="#4a6070" stroke-width="0.5"/>
+            @* 出口箭头 *@
+            <polygon points="160,70 156,66 156,74" fill="@GetPipeArrowColor()" opacity="0.7"/>
+
+            @* === 排气阀（顶部小帽） === *@
+            <rect x="134" y="46" width="6" height="8" rx="1" fill="#3a5060" stroke="#283848" stroke-width="0.8"/>
+            <circle cx="137" cy="44" r="3" fill="#2a3a48" stroke="#1a2830" stroke-width="0.8"/>
+
+            @* === 压力表 === *@
+            <circle cx="80" cy="42" r="8" fill="#1a2830" stroke="#3a5060" stroke-width="1"/>
+            <circle cx="80" cy="42" r="6" fill="#0f1a28" stroke="#2a3a48" stroke-width="0.5"/>
+            @* 表盘刻度 *@
+            <line x1="80" y1="37" x2="80" y2="39" stroke="#607890" stroke-width="0.5"/>
+            <line x1="75" y1="42" x2="77" y2="42" stroke="#607890" stroke-width="0.5"/>
+            <line x1="85" y1="42" x2="83" y2="42" stroke="#607890" stroke-width="0.5"/>
+            @* 表针 *@
+            <line x1="80" y1="42" x2="@GetGaugeX()" y2="@GetGaugeY()" stroke="@GetStatusColor()" stroke-width="1" stroke-linecap="round"/>
+            <circle cx="80" cy="42" r="1.5" fill="@GetStatusColor()"/>
+
+            @* === 状态指示灯 === *@
+            <circle cx="48" cy="46" r="4" fill="@GetStatusColor()" filter="url(#glow_@PumpIndex)">
+                @if (State == PumpState.Running)
+                {
+                    <animate attributeName="opacity" values="1;0.6;1" dur="1.2s" repeatCount="indefinite"/>
+                }
+            </circle>
+            <circle cx="48" cy="46" r="2" fill="white" opacity="0.3"/>
+
+            @* === 运行发光轮廓 === *@
+            @if (State == PumpState.Running)
+            {
+                <circle cx="110" cy="70" r="30" fill="none" stroke="var(--red)" stroke-width="1" opacity="0.35" filter="url(#softGlow_@PumpIndex)">
+                    <animate attributeName="opacity" values="0.3;0.15;0.3" dur="2s" repeatCount="indefinite"/>
+                </circle>
+            }
+
+            @* === 故障闪烁 === *@
+            @if (State == PumpState.Fault)
+            {
+                <circle cx="110" cy="70" r="30" fill="none" stroke="var(--yellow)" stroke-width="1.5" opacity="0.6">
+                    <animate attributeName="opacity" values="0.6;0.2;0.6" dur="1s" repeatCount="indefinite"/>
+                </circle>
+            }
+        </svg>
+    </div>
+    <div class="pump-real-info">
+        <span class="pump-real-index">泵 @PumpIndex</span>
+        <span class="pump-real-status" style="color: @GetStatusColor();">@GetStatusText()</span>
+    </div>
+    @if (ShowDetails && PumpData != null)
+    {
+        <div class="pump-real-details">
+            <span class="pump-real-data">@PumpData.FrequencySet.ToString("F1") Hz</span>
+            <span class="pump-real-data">@PumpData.Kwh.ToString("F1") kWh</span>
+        </div>
+    }
+</div>
+
+<style>
+    .pump-real-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 0.6rem;
+        background: linear-gradient(180deg, var(--bg-card) 0%, #0a1624 100%);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        transition: all 0.25s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .pump-real-card::after {
+        content: '';
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--accent-dim), transparent);
+        opacity: 0;
+        transition: opacity 0.3s;
+    }
+
+    .pump-real-card:hover {
+        border-color: var(--accent-dim);
+        transform: translateY(-1px);
+    }
+
+    .pump-real-card:hover::after { opacity: 0.6; }
+
+    .pump-real-card.running {
+        border-color: rgba(240, 64, 80, 0.28);
+        box-shadow: 0 0 12px rgba(240, 64, 80, 0.12);
+    }
+    .pump-real-card.running::after { opacity: 0.5; }
+
+    .pump-real-card.fault {
+        border-color: rgba(255, 204, 0, 0.3);
+        box-shadow: 0 0 12px rgba(255, 204, 0, 0.1);
+        animation: pump-fault-blink 2s ease-in-out infinite;
+    }
+
+    .pump-real-card.stopped {
+        border-color: rgba(0, 210, 106, 0.15);
+    }
+
+    .pump-real-card.offline {
+        opacity: 0.5;
+    }
+
+    @@keyframes pump-fault-blink {
+        0%, 100% { box-shadow: 0 0 8px rgba(255, 204, 0, 0.1); }
+        50% { box-shadow: 0 0 18px rgba(255, 204, 0, 0.25); }
+    }
+
+    .pump-real-svg-wrap {
+        width: 100%;
+        max-width: 160px;
+        display: flex;
+        justify-content: center;
+    }
+
+    .pump-real-info {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.3rem;
+    }
+
+    .pump-real-index {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+    }
+
+    .pump-real-status {
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-shadow: 0 0 6px currentColor;
+    }
+
+    .pump-real-details {
+        display: flex;
+        gap: 0.4rem;
+        margin-top: 0.2rem;
+    }
+
+    .pump-real-data {
+        font-size: 0.6rem;
+        color: var(--text-muted);
+        background: var(--bg-surface);
+        padding: 1px 5px;
+        border-radius: 3px;
+        border: 1px solid var(--border);
+    }
+
+    .pump-impeller-real.rotating {
+        transform-origin: 110px 70px;
+        animation: rotate-real-impeller 1.2s linear infinite;
+    }
+
+    @@keyframes rotate-real-impeller {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+</style>
+
+@code {
+    [Parameter] public PumpState State { get; set; }
+    [Parameter] public int PumpIndex { get; set; }
+    [Parameter] public bool IsOnline { get; set; } = true;
+    [Parameter] public bool ShowDetails { get; set; } = true;
+    [Parameter] public PumpViewModel? PumpData { get; set; }
+
+    private string GetStateClass() => State switch
+    {
+        PumpState.Stopped => IsOnline ? "stopped" : "offline",
+        PumpState.Running => "running",
+        PumpState.Fault => "fault",
+        _ => "offline"
+    };
+
+    private string GetBladeColor() => State switch
+    {
+        PumpState.Running => "var(--red)",
+        PumpState.Fault => "var(--yellow)",
+        _ => IsOnline ? "#3a7a5a" : "#3a4a50"
+    };
+
+    private string GetCenterRingColor() => State switch
+    {
+        PumpState.Running => "var(--red-dim)",
+        PumpState.Fault => "var(--yellow-dim)",
+        _ => "#2a3a48"
+    };
+
+    private string GetStatusColor() => State switch
+    {
+        PumpState.Stopped => IsOnline ? "var(--green)" : "var(--offline)",
+        PumpState.Running => "var(--red)",
+        PumpState.Fault => "var(--yellow)",
+        _ => "var(--offline)"
+    };
+
+    private string GetPipeArrowColor() => State switch
+    {
+        PumpState.Running => "var(--red)",
+        _ => "#607890"
+    };
+
+    private string GetStatusText() => State switch
+    {
+        PumpState.Stopped => IsOnline ? "停止" : "离线",
+        PumpState.Running => "运行",
+        PumpState.Fault => "故障",
+        _ => "未知"
+    };
+
+    private string GetTooltip() => $"泵{PumpIndex}: {GetStatusText()}";
+
+    // 压力表针方向：运行时偏右，停止时居中，故障时偏左
+    private string GetGaugeX() => State switch
+    {
+        PumpState.Running => "84",
+        PumpState.Fault => "76",
+        _ => "80"
+    };
+
+    private string GetGaugeY() => State switch
+    {
+        PumpState.Running => "38",
+        PumpState.Fault => "38",
+        _ => "36"
+    };
+}

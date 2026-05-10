@@ -1,0 +1,26 @@
+/* 1920×1080：撑满主内容区高度，5×3 均分，卡片间距 12px */
+.overview-page {
+    margin: -0.35rem -0.85rem 0;
+    padding: 0 0.1rem 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 92px);
+    min-height: 0;
+    max-height: calc(100vh - 52px);
+}
+
+/* 顶栏 + 主区域标题条约 96px，网格吃掉剩余视口高度，减少底部留白 */
+.overview-page ::deep(.sc-top-bar) {
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+
+/* 覆盖全局 station-grid 样式，使其撑满剩余高度 */
+.overview-page ::deep(.station-grid) {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    margin-top: 6px;
+    padding-bottom: 0;
+}

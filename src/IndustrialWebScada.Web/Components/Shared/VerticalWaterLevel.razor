@@ -1,0 +1,53 @@
+<div class="vwl-root">
+    <div class="vwl-track @GetLevelClass()" title="液位 @CurrentValue.ToString("F2") @Unit">
+        <div class="vwl-fill-clip">
+            <div class="vwl-fill" style="height: @FillPercent%;"></div>
+        </div>
+        @if (MaxValue > 0)
+        {
+            <div class="vwl-mark vwl-mark-on" style="bottom: @MarkPercent(OnPumpValue)%;"></div>
+            <div class="vwl-mark vwl-mark-off" style="bottom: @MarkPercent(OffPumpValue)%;"></div>
+        }
+        <div class="vwl-scale">
+            <span class="vwl-scale-max">@MaxValue.ToString("F1")</span>
+            <span class="vwl-scale-zero">0</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>当前液位</summary>
+    [Parameter] public double CurrentValue { get; set; }
+
+    /// <summary>量程上限（与泵站 LevelRange 一致）</summary>
+    [Parameter] public double MaxValue { get; set; } = 10.0;
+
+    /// <summary>单位</summary>
+    [Parameter] public string Unit { get; set; } = "m";
+
+    /// <summary>开泵液位阈值（用于刻度线）</summary>
+    [Parameter] public double OnPumpValue { get; set; }
+
+    /// <summary>停泵液位阈值（用于刻度线）</summary>
+    [Parameter] public double OffPumpValue { get; set; }
+
+    private double FillPercent
+    {
+        get
+        {
+            if (MaxValue <= 0) return 0;
+            var p = CurrentValue / MaxValue * 100.0;
+            return Math.Clamp(p, 0, 100);
+        }
+    }
+
+    private double MarkPercent(double value)
+    {
+        if (MaxValue <= 0) return 0;
+        var p = value / MaxValue * 100.0;
+        return Math.Clamp(p, 0, 100);
+    }
+
+    private string GetLevelClass() =>
+        MaxValue > 0 && CurrentValue >= OnPumpValue ? "vwl-high" : "vwl-normal";
+}

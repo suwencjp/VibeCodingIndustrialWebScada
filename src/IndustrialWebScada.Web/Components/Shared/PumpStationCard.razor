@@ -1,0 +1,169 @@
+@using IndustrialWebScada.Application
+@using IndustrialWebScada.Core.Models
+@inject NavigationManager Nav
+@inject TagValueStore TagStore
+
+@{
+    var commOk = IsCommunicating();
+    var cardVariant = !commOk ? "offline" : (Station.HasFault ? "alarm" : "online");
+    var pumps = GetVisiblePumps().ToList();
+    var cols = Math.Max(1, pumps.Count);
+}
+
+<div class="psc-card psc-card--@cardVariant"
+     @onclick="OnClick"
+     role="button" tabindex="0">
+    <div class="psc-card-header">
+        <div class="psc-card-title">
+            #@FormatStationNo(Station.DeviceId) @Station.Name
+        </div>
+        <div class="psc-card-status psc-card-status--@cardVariant">
+            @GetStatusText(commOk)
+        </div>
+    </div>
+
+    <div class="psc-card-body">
+        <div class="psc-level">
+            <div class="psc-level-header">
+                <span class="psc-level-label">液位</span>
+                <span class="psc-level-data psc-level-data--@cardVariant">@Station.CurrentLevel.ToString("F2") m</span>
+                <span class="psc-level-range">/ @Station.LevelRange.ToString("F1") m</span>
+            </div>
+            <div class="psc-level-marker-row">
+                <span class="psc-level-marker psc-level-marker--on" style="left: @ClampLabelPct(GetPumpOnPercent())%">启泵 @Station.LevelPumpOn[0].ToString("F2")m</span>
+            </div>
+            <div class="psc-level-bar">
+                <div class="psc-level-bar-fill psc-level-bar-fill--@cardVariant"
+                     style="width: @GetLevelPercent()%">
+                </div>
+                <div class="psc-level-bar-tick" style="left: @GetPumpOnPercent()%">
+                    <div class="psc-level-bar-tick-line psc-level-bar-tick--on"></div>
+                </div>
+                <div class="psc-level-bar-tick" style="left: @GetPumpOffPercent()%">
+                    <div class="psc-level-bar-tick-line psc-level-bar-tick--off"></div>
+                </div>
+            </div>
+            <div class="psc-level-marker-row">
+                <span class="psc-level-marker psc-level-marker--off" style="left: @ClampLabelPct(GetPumpOffPercent())%">停泵 @Station.LevelPumpOff[0].ToString("F2")m</span>
+            </div>
+        </div>
+
+        <div class="psc-pump">
+            <div class="psc-pump-icons">
+                @foreach (var pump in pumps)
+                {
+                    <div class="psc-pump-icon-item">
+                        <PumpStatusImage State="pump.State"
+                                         PumpIndex="pump.PumpIndex"
+                                         IsCommunicating="commOk"
+                                         ImageExtension="@PumpImageExtension" />
+                        <div class="psc-pump-label @PumpStatusClass(pump, commOk)">@PumpStatusText(pump, commOk)</div>
+                        <div class="psc-pump-freq">@pump.FrequencyFeedback.ToString("F1")<small>Hz</small></div>
+                    </div>
+                }
+            </div>
+            <div class="psc-pump-divider"></div>
+            <div class="psc-pump-runtime-title">运行时长（分钟）</div>
+            <div class="psc-pump-runtime-row">
+                @foreach (var pump in pumps)
+                {
+                    <div class="psc-pump-runtime-val">@FormatMinutes(pump.CurrentRunTimeMin)</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public PumpStationViewModel Station { get; set; } = default!;
+
+    /// <summary>泵图片扩展名：png / svg，对应 wwwroot/images/pumps/pump-*.{ext}</summary>
+    [Parameter] public string PumpImageExtension { get; set; } = "png";
+
+    private bool IsCommunicating()
+    {
+        var tv = TagStore.Get($"{Station.DeviceId}.CURRENT_LEVEL");
+        return tv != null && tv.Quality == QualityCode.Good;
+    }
+
+    private IEnumerable<PumpViewModel> GetVisiblePumps()
+    {
+        var ordered = Station.Pumps.OrderBy(p => p.PumpIndex).ToList();
+        var n = Station.PumpNum > 0 ? Math.Min(Station.PumpNum, ordered.Count) : ordered.Count;
+        return ordered.Take(Math.Max(1, n));
+    }
+
+    private static string FormatStationNo(string deviceId)
+    {
+        var digits = new string(deviceId.Where(char.IsDigit).ToArray());
+        if (string.IsNullOrEmpty(digits))
+            return deviceId;
+        return int.TryParse(digits, out var n) ? n.ToString("D2") : digits;
+    }
+
+    private static string FormatMinutes(double minutes)
+    {
+        if (double.IsNaN(minutes) || double.IsInfinity(minutes))
+            return "—";
+        return minutes.ToString("F1");
+    }
+
+    private static string PumpStatusText(PumpViewModel pump, bool commOk)
+    {
+        if (!commOk) return "离线";
+        return PumpStatusHelper.GetStatusText(pump.State);
+    }
+
+    private static string PumpStatusClass(PumpViewModel pump, bool commOk)
+    {
+        if (!commOk) return "psc-ps-offline";
+        return pump.State switch
+        {
+            PumpState.Running => "psc-ps-run",
+            PumpState.Fault => "psc-ps-fault",
+            PumpState.Stopped => "psc-ps-stop",
+            _ => "psc-ps-offline"
+        };
+    }
+
+    private static string GetStatusText(bool commOk) =>
+        commOk ? "在线" : "离线";
+
+    private double GetMaxLevel()
+    {
+        return Station.LevelRange > 0 ? Station.LevelRange : 10.0;
+    }
+
+    private double GetLevelPercent()
+    {
+        var maxLevel = GetMaxLevel();
+        if (Station.CurrentLevel <= 0) return 0;
+        if (Station.CurrentLevel >= maxLevel) return 100;
+        return Math.Min(100, Math.Max(0, (Station.CurrentLevel / maxLevel) * 100));
+    }
+
+    private double GetPumpOnPercent()
+    {
+        var maxLevel = GetMaxLevel();
+        var pumpOnLevel = Station.LevelPumpOn[0];
+        if (pumpOnLevel <= 0) return 0;
+        if (pumpOnLevel >= maxLevel) return 100;
+        return Math.Min(100, Math.Max(0, (pumpOnLevel / maxLevel) * 100));
+    }
+
+    private double GetPumpOffPercent()
+    {
+        var maxLevel = GetMaxLevel();
+        var pumpOffLevel = Station.LevelPumpOff[0];
+        if (pumpOffLevel <= 0) return 0;
+        if (pumpOffLevel >= maxLevel) return 100;
+        return Math.Min(100, Math.Max(0, (pumpOffLevel / maxLevel) * 100));
+    }
+
+    private void OnClick()
+    {
+        Nav.NavigateTo($"/pump-stations/{Station.DeviceId}");
+    }
+
+    private static double ClampLabelPct(double pct) => Math.Max(10, Math.Min(90, pct));
+}

@@ -1,0 +1,32 @@
+@using IndustrialWebScada.Application
+
+<div class="overview-page">
+    <TopStatusBar OnlineStations="@OnlineStations"
+                  AlarmStations="@AlarmStations"
+                  OfflineStations="@OfflineStations"
+                  RunningPumps="@RunningPumps"
+                  FaultPumps="@FaultPumps" />
+
+    <div class="station-grid">
+        @foreach (var station in Stations.Take(15))
+        {
+            <PumpStationCard Station="station" />
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<PumpStationViewModel> Stations { get; set; } = Array.Empty<PumpStationViewModel>();
+
+    [Parameter] public string LastRefresh { get; set; } = "--";
+
+    [Parameter] public int OnlineStations { get; set; }
+
+    [Parameter] public int AlarmStations { get; set; }
+
+    [Parameter] public int OfflineStations { get; set; }
+
+    [Parameter] public int RunningPumps { get; set; }
+
+    [Parameter] public int FaultPumps { get; set; }
+}

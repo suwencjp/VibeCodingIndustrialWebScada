@@ -1,0 +1,54 @@
+.ssb {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+}
+
+.ssb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.ssb-online {
+    color: var(--green);
+    border-color: rgba(0, 200, 100, 0.45);
+    background: rgba(0, 200, 100, 0.1);
+}
+
+.ssb-online .ssb-dot {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+}
+
+.ssb-alarm {
+    color: var(--yellow);
+    border-color: rgba(240, 192, 0, 0.45);
+    background: rgba(240, 64, 80, 0.12);
+}
+
+.ssb-alarm .ssb-label {
+    color: var(--red);
+}
+
+.ssb-offline {
+    color: var(--offline);
+    border-color: rgba(74, 88, 104, 0.5);
+    background: rgba(40, 48, 56, 0.5);
+}
+
+.ssb-ico-alarm,
+.ssb-ico-off {
+    flex-shrink: 0;
+}
+
+.ssb-label {
+    line-height: 1;
+}

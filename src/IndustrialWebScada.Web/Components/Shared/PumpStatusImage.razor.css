@@ -1,0 +1,30 @@
+.psi-wrap {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+}
+
+.psi-img {
+    width: 100%;
+    max-width: 72px;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+}
+
+.psi-running .psi-img {
+    filter: drop-shadow(0 0 6px rgba(240, 64, 80, 0.35));
+}
+
+.psi-fault .psi-img {
+    filter: drop-shadow(0 0 6px rgba(240, 192, 0, 0.35));
+}
+
+.psi-offline .psi-img {
+    opacity: 0.55;
+    filter: grayscale(0.85) brightness(0.75);
+}

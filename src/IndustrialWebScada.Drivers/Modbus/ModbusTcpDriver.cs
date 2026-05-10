@@ -3,15 +3,23 @@ using IndustrialWebScada.Core.Drivers;
 using IndustrialWebScada.Core.Events;
 using IndustrialWebScada.Core.Models;
 using Microsoft.Extensions.Logging;
+using System.Buffers.Binary;
 using System.Net.Sockets;
 
 namespace IndustrialWebScada.Drivers.Modbus;
 
-public class ModbusTcpDriver : IProtocolDriver
+/// <summary>
+/// ModbusTcp 驱动重构版 — 持久连接 + 请求合并 + 重连
+/// </summary>
+public sealed class ModbusTcpDriver : IProtocolDriver
 {
     private readonly ILogger<ModbusTcpDriver> _logger;
     private ModbusTcpDriverConfig _config = null!;
-    private readonly SemaphoreSlim _lock = new(1, 1);
+    private TcpClient? _client;
+    private NetworkStream? _stream;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private ushort _transactionId;
+    private DateTime _lastReconnectAttempt = DateTime.MinValue;
 
     public string DriverId { get; }
     public string ProtocolName => "ModbusTcp";
@@ -29,213 +37,364 @@ public class ModbusTcpDriver : IProtocolDriver
     public Task InitializeAsync(object driverConfig, CancellationToken ct)
     {
         _config = (ModbusTcpDriverConfig)driverConfig;
-        SetStatus(DriverStatus.Connected);
-        _logger.LogInformation("Modbus 驱动已初始化: {Host}:{Port}", _config.Host, _config.Port);
+        _logger.LogInformation("Modbus 驱动初始化: {DriverId} -> {Host}:{Port}", DriverId, _config.Host, _config.Port);
+        SetStatus(DriverStatus.Connecting);
         return Task.CompletedTask;
     }
 
     public async Task<IReadOnlyList<TagValue>> PollAsync(IReadOnlyList<TagPoint> points, CancellationToken ct)
     {
-        var results = new List<TagValue>();
-        var now = DateTime.UtcNow;
+        if (points.Count == 0) return Array.Empty<TagValue>();
 
-        await _lock.WaitAsync(ct);
+        await _gate.WaitAsync(ct);
         try
         {
-            // 每次轮询创建一个新连接，读取所有点位后关闭
-            // 这样可以兼容那些响应后立即断开连接的模拟器
-            using var tcpClient = new TcpClient();
-            tcpClient.ReceiveTimeout = _config.TimeoutMs;
-            tcpClient.SendTimeout = _config.TimeoutMs;
-            tcpClient.NoDelay = true;
+            await EnsureConnectedAsync(ct);
 
-            try
+            // 按功能码分组，合并相邻地址批量读取
+            var groups = GroupByFunctionCode(points);
+            var results = new List<TagValue>(points.Count);
+            var now = DateTime.UtcNow;
+
+            foreach (var (fc, tagGroups) in groups)
             {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(_config.TimeoutMs);
-                await tcpClient.ConnectAsync(_config.Host, _config.Port, cts.Token);
-                _logger.LogDebug("轮询连接已建立");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Modbus 连接失败");
-                // 连接失败，所有点位返回 Bad
-                return points.Select(p => new TagValue
+                foreach (var tagGroup in tagGroups)
                 {
-                    TagId = p.TagId,
-                    Value = 0,
-                    Quality = QualityCode.Bad,
-                    Timestamp = now
-                }).ToList();
+                    var (startAddr, quantity) = CalculateBatchRange(tagGroup);
+                    try
+                    {
+                        var rawRegisters = await ReadRegistersAsync(fc, startAddr, quantity, ct);
+                        foreach (var tag in tagGroup)
+                        {
+                            var parsed = ParseAddress(tag.Address);
+                            var offset = parsed.Address - startAddr;
+                            var tv = ExtractTagValue(tag, rawRegisters, offset, now);
+                            results.Add(tv);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "批量读取 FC=0x{FC:X2} addr={Addr} 失败，降级为逐个读取", fc, startAddr);
+                        foreach (var tag in tagGroup)
+                        {
+                            var tv = await ReadSingleTagAsync(tag, ct, now);
+                            results.Add(tv);
+                        }
+                    }
+                }
             }
 
-            using var stream = tcpClient.GetStream();
-
-            foreach (var point in points)
-            {
-                var tv = new TagValue
-                {
-                    TagId = point.TagId,
-                    Value = 0,
-                    Quality = QualityCode.Bad,
-                    Timestamp = now
-                };
-
-                try
-                {
-                    var value = await ReadPointAsync(stream, point, ct);
-                    tv.Value = value;
-                    tv.Quality = QualityCode.Good;
-                    _logger.LogTrace("读取成功 {TagId} = {Value}", point.TagId, value);
-                }
-                catch (IOException)
-                {
-                    // 如果在读取过程中断连，直接抛出，终止本次轮询
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning("读取点位 {TagId} 失败: {Message}", point.TagId, ex.Message);
-                }
-                results.Add(tv);
-            }
+            SetStatus(DriverStatus.Connected);
+            return results;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "轮询周期异常");
-            // 如果连接中断，补充缺失的点位结果
-            if (results.Count < points.Count)
+            SetStatus(DriverStatus.Error, ex.Message);
+            _logger.LogError(ex, "轮询异常 {DriverId}", DriverId);
+            return points.Select(p => new TagValue
             {
-                var readIds = results.Select(r => r.TagId).ToHashSet();
-                foreach (var p in points.Where(p => !readIds.Contains(p.TagId)))
-                {
-                    results.Add(new TagValue
-                    {
-                        TagId = p.TagId,
-                        Value = 0,
-                        Quality = QualityCode.Bad,
-                        Timestamp = now
-                    });
-                }
-            }
+                TagId = p.TagId,
+                Value = 0,
+                Quality = QualityCode.Bad,
+                Timestamp = DateTime.UtcNow
+            }).ToList();
         }
         finally
         {
-            _lock.Release();
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// 按功能码分组，每组内按地址排序并合并相邻标签
+    /// </summary>
+    private Dictionary<byte, List<List<TagPoint>>> GroupByFunctionCode(IReadOnlyList<TagPoint> points)
+    {
+        var result = new Dictionary<byte, List<List<TagPoint>>>();
+        var byFC = new Dictionary<byte, List<TagPoint>>();
+
+        foreach (var p in points)
+        {
+            var parsed = ParseAddress(p.Address);
+            if (!byFC.TryGetValue(parsed.FunctionCode, out var list))
+            {
+                list = new List<TagPoint>();
+                byFC[parsed.FunctionCode] = list;
+            }
+            list.Add(p);
         }
 
-        return results;
+        foreach (var (fc, tags) in byFC)
+        {
+            var sorted = tags.OrderBy(t => ParseAddress(t.Address).Address).ToList();
+            var merged = new List<List<TagPoint>>();
+            var currentBatch = new List<TagPoint> { sorted[0] };
+            var currentEnd = GetEndAddress(sorted[0]);
+
+            for (int i = 1; i < sorted.Count; i++)
+            {
+                var tag = sorted[i];
+                var addr = ParseAddress(tag.Address).Address;
+                if (addr <= currentEnd + 32)
+                {
+                    currentBatch.Add(tag);
+                    currentEnd = Math.Max(currentEnd, GetEndAddress(tag));
+                }
+                else
+                {
+                    merged.Add(currentBatch);
+                    currentBatch = new List<TagPoint> { tag };
+                    currentEnd = GetEndAddress(tag);
+                }
+            }
+            merged.Add(currentBatch);
+            result[fc] = merged;
+        }
+
+        return result;
     }
 
-    private async Task<object> ReadPointAsync(NetworkStream stream, TagPoint point, CancellationToken ct)
+    private static ushort GetEndAddress(TagPoint tag)
     {
-        ushort startAddress = ushort.Parse(point.Address);
-        ushort quantity = (ushort)(point.DataType is "Float32" or "Int32" ? 2 : 1);
-
-        var request = BuildReadRequest(_config.UnitId, 0x03, startAddress, quantity);
-        var response = await SendReceiveAsync(stream, request, ct);
-        return ConvertValue(response, point.DataType);
+        var parsed = ParseAddress(tag.Address);
+        var regCount = tag.DataType is "Float32" or "Int32" ? (ushort)2 : (ushort)1;
+        return (ushort)(parsed.Address + regCount);
     }
 
-    private static byte[] BuildReadRequest(byte unitId, byte functionCode, ushort startAddress, ushort quantity)
+    private static (ushort StartAddr, ushort Quantity) CalculateBatchRange(List<TagPoint> tags)
     {
-        var frame = new byte[12];
-        var transactionId = (ushort)Random.Shared.Next(0, ushort.MaxValue);
-        frame[0] = (byte)(transactionId >> 8);
-        frame[1] = (byte)(transactionId & 0xFF);
-        frame[2] = 0; frame[3] = 0;
-        frame[4] = 0; frame[5] = 6;
-        frame[6] = unitId;
-        frame[7] = functionCode;
-        frame[8] = (byte)(startAddress >> 8);
-        frame[9] = (byte)(startAddress & 0xFF);
-        frame[10] = (byte)(quantity >> 8);
-        frame[11] = (byte)(quantity & 0xFF);
-        return frame;
+        var minAddr = ushort.MaxValue;
+        ushort maxEnd = 0;
+        foreach (var tag in tags)
+        {
+            var parsed = ParseAddress(tag.Address);
+            minAddr = Math.Min(minAddr, parsed.Address);
+            maxEnd = Math.Max(maxEnd, GetEndAddress(tag));
+        }
+        return (minAddr, (ushort)(maxEnd - minAddr));
     }
 
-    private async Task<byte[]> SendReceiveAsync(NetworkStream stream, byte[] request, CancellationToken ct)
+    private static (byte FunctionCode, ushort Address) ParseAddress(string addressStr)
     {
-        await stream.WriteAsync(request, ct);
-        await stream.FlushAsync(ct);
+        if (string.IsNullOrEmpty(addressStr) || addressStr.Length < 6)
+            return (0x03, 0);
 
-        // MBAP header: [0-1] Transaction ID, [2-3] Protocol ID, [4-5] Length, [6] Unit ID
+        var fcType = addressStr[0];
+        byte fc = fcType switch
+        {
+            '0' => 0x01, // 线圈 FC01
+            '1' => 0x02, // 离散输入 FC02
+            '3' => 0x04, // 输入寄存器 FC04
+            '4' => 0x03, // 保持寄存器 FC03
+            _ => 0x03
+        };
+
+        if (ushort.TryParse(addressStr[1..], out var addr))
+            return (fc, addr);
+        return (fc, 0);
+    }
+
+    private TagValue ExtractTagValue(TagPoint tag, byte[] registers, int offset, DateTime now)
+    {
+        try
+        {
+            var parsed = ParseAddress(tag.Address);
+            object value;
+
+            if (parsed.FunctionCode is 0x01 or 0x02)
+            {
+                // 线圈/离散输入：每 bit 一个值
+                var byteIdx = offset / 8;
+                var bitIdx = offset % 8;
+                value = byteIdx < registers.Length && (registers[byteIdx] & (1 << bitIdx)) != 0;
+            }
+            else
+            {
+                value = tag.DataType switch
+                {
+                    "Int16" when offset * 2 + 2 <= registers.Length =>
+                        (short)BinaryPrimitives.ReadInt16BigEndian(registers.AsSpan(offset * 2)),
+                    "UInt16" when offset * 2 + 2 <= registers.Length =>
+                        BinaryPrimitives.ReadUInt16BigEndian(registers.AsSpan(offset * 2)),
+                    "Int32" when offset * 2 + 4 <= registers.Length =>
+                        BinaryPrimitives.ReadInt32BigEndian(registers.AsSpan(offset * 2)),
+                    "Float32" when offset * 2 + 4 <= registers.Length =>
+                        ReadFloat32(registers, offset * 2),
+                    _ => (object)(short)0
+                };
+            }
+
+            return new TagValue { TagId = tag.TagId, Value = value, Quality = QualityCode.Good, Timestamp = now };
+        }
+        catch
+        {
+            return new TagValue { TagId = tag.TagId, Value = 0, Quality = QualityCode.Bad, Timestamp = now };
+        }
+    }
+
+    private async Task<TagValue> ReadSingleTagAsync(TagPoint tag, CancellationToken ct, DateTime now)
+    {
+        try
+        {
+            var parsed = ParseAddress(tag.Address);
+            ushort quantity = tag.DataType is "Float32" or "Int32" ? (ushort)2 : (ushort)1;
+
+            var request = BuildReadRequest(_config.UnitId, parsed.FunctionCode, parsed.Address, quantity);
+            var response = await SendReceiveAsync(request, ct);
+            var value = ConvertSingleValue(response, tag.DataType);
+
+            return new TagValue { TagId = tag.TagId, Value = value, Quality = QualityCode.Good, Timestamp = now };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "读取 {TagId} 失败", tag.TagId);
+            return new TagValue { TagId = tag.TagId, Value = 0, Quality = QualityCode.Bad, Timestamp = now };
+        }
+    }
+
+    private async Task<byte[]> ReadRegistersAsync(byte functionCode, ushort startAddr, ushort quantity, CancellationToken ct)
+    {
+        var request = BuildReadRequest(_config.UnitId, functionCode, startAddr, quantity);
+        var response = await SendReceiveAsync(request, ct);
+        if (response.Length < 2) throw new IOException("响应数据不足");
+        var byteCount = response[1];
+        if (response.Length < 2 + byteCount) throw new IOException("响应长度不匹配");
+        return response[2..(2 + byteCount)];
+    }
+
+    private async Task EnsureConnectedAsync(CancellationToken ct)
+    {
+        if (_client is not null && _client.Connected && _stream is not null) return;
+
+        // 重连频率限制（2 秒冷却）
+        if ((DateTime.UtcNow - _lastReconnectAttempt).TotalSeconds < 2)
+            throw new IOException("重连冷却中");
+        _lastReconnectAttempt = DateTime.UtcNow;
+
+        CloseConnection();
+
+        try
+        {
+            _client = new TcpClient { NoDelay = true };
+            _client.ReceiveTimeout = _config.TimeoutMs;
+            _client.SendTimeout = _config.TimeoutMs;
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(_config.TimeoutMs);
+            await _client.ConnectAsync(_config.Host, _config.Port, cts.Token);
+            _stream = _client.GetStream();
+            _logger.LogInformation("Modbus 已连接: {Host}:{Port}", _config.Host, _config.Port);
+        }
+        catch
+        {
+            CloseConnection();
+            throw;
+        }
+    }
+
+    private async Task<byte[]> SendReceiveAsync(byte[] request, CancellationToken ct)
+    {
+        if (_stream is null) throw new IOException("未连接");
+
+        _transactionId++;
+        request[0] = (byte)(_transactionId >> 8);
+        request[1] = (byte)(_transactionId & 0xFF);
+
+        await _stream.WriteAsync(request, ct);
+        await _stream.FlushAsync(ct);
+
         var header = new byte[7];
-        await ReadExactAsync(stream, header, ct);
+        await ReadExactAsync(header, ct);
 
         var length = (header[4] << 8) | header[5];
         if (length < 1 || length > 256) throw new IOException($"异常响应长度: {length}");
 
-        // length 包含 Unit ID，Unit ID 已在 header[6]，只需再读 length-1 字节的 PDU
-        var pduLength = length - 1;
-        if (pduLength < 1) throw new IOException($"异常 PDU 长度: {pduLength}");
+        var pdu = new byte[length - 1];
+        await ReadExactAsync(pdu, ct);
 
-        var response = new byte[pduLength];
-        await ReadExactAsync(stream, response, ct);
+        if (pdu.Length >= 2 && (pdu[0] & 0x80) != 0)
+            throw new IOException($"Modbus 异常: 0x{pdu[1]:X2}");
 
-        // response 是纯 PDU: [0]=FunctionCode, [1]=ByteCount, [2..]=Data
-        if (response.Length >= 2 && (response[0] & 0x80) != 0)
-        {
-            var exCode = response.Length >= 2 ? response[1] : (byte)0;
-            throw new Exception($"Modbus 异常: 功能码=0x{response[0]:X2}, 异常码=0x{exCode:X2}");
-        }
-
-        return response;
+        return pdu;
     }
 
-    private async Task ReadExactAsync(NetworkStream stream, byte[] buffer, CancellationToken ct)
+    private async Task ReadExactAsync(byte[] buffer, CancellationToken ct)
     {
+        if (_stream is null) throw new IOException("未连接");
         int offset = 0;
         while (offset < buffer.Length)
         {
-            var read = await stream.ReadAsync(buffer.AsMemory(offset, buffer.Length - offset), ct);
-            if (read == 0) throw new IOException("连接已关闭");
+            var read = await _stream.ReadAsync(buffer.AsMemory(offset, buffer.Length - offset), ct);
+            if (read == 0) throw new IOException("连接关闭");
             offset += read;
         }
     }
 
-    // response 是纯 PDU: [0]=FunctionCode, [1]=ByteCount, [2..]=Data
-    private static object ConvertValue(byte[] response, string dataType)
+    private byte[] BuildReadRequest(byte unitId, byte functionCode, ushort startAddr, ushort quantity)
     {
-        if (response.Length < 2) return dataType == "Bool" ? false : (short)0;
-        var byteCount = response[1];
-        if (response.Length < 2 + byteCount || byteCount == 0) return dataType == "Bool" ? false : (short)0;
-        var data = response[2..(2 + byteCount)];
+        var frame = new byte[12];
+        frame[2] = 0; frame[3] = 0; // 协议 ID
+        frame[4] = 0; frame[5] = 6; // 长度
+        frame[6] = unitId;
+        frame[7] = functionCode;
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(8), startAddr);
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(10), quantity);
+        return frame;
+    }
+
+    private static object ConvertSingleValue(byte[] pdu, string dataType)
+    {
+        if (pdu.Length < 2) return (short)0;
+        var byteCount = pdu[1];
+        if (pdu.Length < 2 + byteCount || byteCount == 0) return (short)0;
+        var data = pdu[2..(2 + byteCount)];
 
         return dataType switch
         {
-            "Int16" => data.Length >= 2 ? (short)((data[0] << 8) | data[1]) : (short)0,
-            "Int32" => data.Length >= 4 ? (int)((data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3]) : 0,
-            "UInt16" => data.Length >= 2 ? (ushort)((data[0] << 8) | data[1]) : (ushort)0,
-            "Float32" => data.Length >= 4 ? ReadFloat32(data) : 0f,
-            "Bool" => data.Length >= 2 ? (data[1] & 0x01) != 0 : false,
-            _ => data.Length >= 2 ? (short)((data[0] << 8) | data[1]) : (short)0
+            "Int16" => data.Length >= 2 ? BinaryPrimitives.ReadInt16BigEndian(data) : (short)0,
+            "UInt16" => data.Length >= 2 ? BinaryPrimitives.ReadUInt16BigEndian(data) : (ushort)0,
+            "Int32" => data.Length >= 4 ? BinaryPrimitives.ReadInt32BigEndian(data) : 0,
+            "Float32" => data.Length >= 4 ? ReadFloat32(data, 0) : 0f,
+            "Bool" => data.Length >= 1 ? (data[0] & 0x01) != 0 : false,
+            _ => data.Length >= 2 ? BinaryPrimitives.ReadInt16BigEndian(data) : (short)0
         };
     }
 
-    private static float ReadFloat32(byte[] data)
+    private static float ReadFloat32(byte[] data, int offset)
     {
         var bytes = new byte[4];
-        bytes[0] = data[2]; bytes[1] = data[3];
-        bytes[2] = data[0]; bytes[3] = data[1];
+        bytes[0] = data[offset + 2]; bytes[1] = data[offset + 3];
+        bytes[2] = data[offset]; bytes[3] = data[offset + 1];
         return BitConverter.ToSingle(bytes);
     }
 
     public Task WriteAsync(string tagId, object value, CancellationToken ct)
     {
-        _logger.LogInformation("写值 {TagId} = {Value} (暂未实现)", tagId, value);
+        _logger.LogWarning("写操作暂未实现: {TagId} = {Value}", tagId, value);
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken ct)
+    public async Task StopAsync(CancellationToken ct)
     {
+        await _gate.WaitAsync(ct);
+        try { CloseConnection(); }
+        finally { _gate.Release(); }
         SetStatus(DriverStatus.Disconnected);
-        return Task.CompletedTask;
+    }
+
+    private void CloseConnection()
+    {
+        _stream?.Dispose();
+        _client?.Dispose();
+        _stream = null;
+        _client = null;
     }
 
     private void SetStatus(DriverStatus status, string? message = null)
     {
+        if (Status == status) return;
         Status = status;
         StatusChanged?.Invoke(this, new DriverStatusChangedEventArgs(DriverId, status, message));
+        _logger.LogInformation("驱动状态变更: {DriverId} -> {Status} {Message}", DriverId, status, message ?? "");
     }
 }

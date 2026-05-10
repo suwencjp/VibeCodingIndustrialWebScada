@@ -3,69 +3,117 @@
 @using IndustrialWebScada.Application
 @using IndustrialWebScada.Core.Configuration
 @using IndustrialWebScada.Core.Models
-@inject TagValueStore Store
+@using IndustrialWebScada.Web.Components.Shared
+@inject PumpStationService PumpService
 @inject ScadaConfig Config
+@inject TagValueStore TagStore
+@inject TagValueNotifier Notifier
 @implements IDisposable
 
-<PageTitle>实时总览 - SCADA</PageTitle>
+<PageTitle>泵站总览 - SCADA</PageTitle>
 
-<h3>设备实时数据</h3>
-
-<p class="text-muted small">数据点数: @_storeCount | 上次刷新: @_lastRefresh</p>
-
-@foreach (var device in Config.Devices)
-{
-    <div class="card mb-3">
-        <div class="card-header bg-primary text-white d-flex justify-content-between">
-            <span><strong>@device.Name</strong> (@device.DeviceId)</span>
-            <span class="badge bg-light text-dark">@device.Protocol</span>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                @foreach (var tag in device.Tags)
-                {
-                    var val = Store.Get(tag.TagId);
-                    var valueStr = val?.Value?.ToString() ?? "--";
-                    var isGood = val?.Quality == QualityCode.Good;
-                    var qualityClass = isGood ? "text-success" : "text-danger";
-                    var qualityText = val?.Quality.ToString() ?? "N/A";
-                    var borderColor = isGood ? "border-success" : "border-danger";
-
-                    <div class="col-md-3 col-sm-6 mb-2">
-                        <div class="border rounded p-2 @borderColor">
-                            <div class="small text-muted">@tag.Name</div>
-                            <div class="fs-4 fw-bold @qualityClass">
-                                @valueStr <span class="small text-muted">@tag.Unit</span>
-                            </div>
-                            <div class="small">
-                                <span class="badge bg-@(isGood ? "success" : "danger")">@qualityText</span>
-                                <span class="text-muted ms-1">@(val?.Timestamp.ToLocalTime().ToString("HH:mm:ss") ?? "--")</span>
-                            </div>
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-}
+<PumpStationOverview Stations="_stations"
+                      LastRefresh="_lastRefresh"
+                      OnlineStations="@_onlineStations"
+                      AlarmStations="@_alarmStations"
+                      OfflineStations="@_offlineStations"
+                      RunningPumps="@_runningPumps"
+                      FaultPumps="@_faultPumps" />
 
 @code {
-    private Timer? _timer;
-    private int _storeCount;
+    private List<PumpStationViewModel> _stations = new();
+    private int _onlineStations;
+    private int _alarmStations;
+    private int _offlineStations;
+    private int _runningPumps;
+    private int _faultPumps;
     private string _lastRefresh = "--";
+    private List<string> _stationDeviceIds = new();
+
+    private const string SubscriptionKey = "Dashboard";
+    private Timer? _safetyTimer;
 
     protected override void OnInitialized()
     {
-        _timer = new Timer(_ =>
+        _stationDeviceIds = Config.Devices
+            .Where(d => d.DeviceId.StartsWith("Station"))
+            .Select(d => d.DeviceId)
+            .OrderBy(d => d)
+            .ToList();
+
+        RefreshData();
+
+        // 标签值变化时刷新
+        Notifier.Subscribe(SubscriptionKey, OnDataChanged);
+
+        // 兜底定时器
+        _safetyTimer = new Timer(_ =>
         {
-            _storeCount = Store.GetAll().Count;
-            _lastRefresh = DateTime.Now.ToString("HH:mm:ss");
+            RefreshData();
             InvokeAsync(StateHasChanged);
-        }, null, 1000, 1000);
+        }, null, 2000, 2000);
+    }
+
+    private void OnDataChanged()
+    {
+        RefreshData();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void RefreshData()
+    {
+        var latestStations = PumpService.GetAllStations(_stationDeviceIds);
+
+        var online = 0;
+        var alarm = 0;
+        var offline = 0;
+        var running = 0;
+        var fault = 0;
+
+        foreach (var deviceId in _stationDeviceIds)
+        {
+            // 直接从 TagValueStore 检查质量码
+            var tv = TagStore.Get($"{deviceId}.CURRENT_LEVEL");
+            var isCommunicating = tv != null && tv.Quality == QualityCode.Good;
+
+            if (!isCommunicating)
+            {
+                offline++;
+                continue;
+            }
+
+            var station = latestStations.FirstOrDefault(s => s.DeviceId == deviceId);
+            if (station != null)
+            {
+                if (station.HasFault)
+                    alarm++;
+                else
+                    online++;
+
+                foreach (var p in station.Pumps)
+                {
+                    if (p.State == PumpState.Running) running++;
+                    if (p.State == PumpState.Fault) fault++;
+                }
+            }
+            else
+            {
+                online++;
+            }
+        }
+
+        _stations = latestStations;
+        _onlineStations = _stationDeviceIds.Count - offline;
+        _alarmStations = alarm;
+        _offlineStations = offline;
+        _runningPumps = running;
+        _faultPumps = fault;
+        _lastRefresh = DateTime.Now.ToString("HH:mm:ss");
     }
 
     public void Dispose()
     {
-        _timer?.Dispose();
+        Notifier.Unsubscribe(SubscriptionKey);
+        _safetyTimer?.Dispose();
     }
 }

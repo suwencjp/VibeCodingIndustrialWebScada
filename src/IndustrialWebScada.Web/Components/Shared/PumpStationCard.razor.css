@@ -1,0 +1,317 @@
+/* 泵站卡片 - psc- 前缀隔离，不受全局样式干扰 */
+.psc-card {
+    background: linear-gradient(180deg, #0d1a2a 0%, #0a1520 100%);
+    border: 1px solid rgba(0, 212, 240, 0.3);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    /* 关键：卡片只按内容高度撑开，不被网格拉伸 */
+    height: fit-content;
+    align-self: start;
+}
+
+.psc-card--online {
+    border-color: rgba(0, 212, 240, 0.5);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3), 0 0 10px rgba(0, 212, 240, 0.2);
+}
+
+.psc-card--alarm {
+    border-color: rgba(240, 100, 60, 0.6);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3), 0 0 12px rgba(240, 100, 60, 0.25);
+}
+
+.psc-card--offline {
+    border-color: rgba(60, 75, 90, 0.5);
+    opacity: 0.6;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.psc-card:hover {
+    opacity: 1;
+}
+
+/* 卡片头部 */
+.psc-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    background: rgba(0, 20, 35, 0.6);
+    border-bottom: 1px solid rgba(0, 212, 240, 0.15);
+}
+
+.psc-card-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 0 6px rgba(0, 212, 240, 0.3);
+}
+
+.psc-card-status {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+}
+
+.psc-card-status--online {
+    background: rgba(0, 200, 100, 0.15);
+    color: var(--green);
+    border: 1px solid rgba(0, 200, 100, 0.3);
+}
+
+.psc-card-status--alarm {
+    background: rgba(240, 64, 80, 0.15);
+    color: var(--red);
+    border: 1px solid rgba(240, 64, 80, 0.3);
+}
+
+.psc-card-status--offline {
+    background: rgba(74, 88, 104, 0.15);
+    color: var(--offline);
+    border: 1px solid rgba(74, 88, 104, 0.3);
+}
+
+/* 卡片主体 — 关键：紧凑排列，无多余间距 */
+.psc-card-body {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    gap: 2px;
+    min-height: 0;
+    flex-shrink: 0;
+}
+
+/* ========== 液位区域 ========== */
+.psc-level {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex-shrink: 0;
+}
+
+.psc-level-header {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.psc-level-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.psc-level-data {
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.psc-level-data--online {
+    color: var(--accent);
+    text-shadow: 0 0 6px rgba(0, 212, 240, 0.3);
+}
+
+.psc-level-data--alarm {
+    color: var(--red);
+    text-shadow: 0 0 6px rgba(240, 64, 80, 0.3);
+}
+
+.psc-level-data--offline {
+    color: var(--offline);
+}
+
+.psc-level-range {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+/* 启停泵标记行 */
+.psc-level-marker-row {
+    position: relative;
+    height: 12px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.psc-level-marker {
+    position: absolute;
+    font-size: 9px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    transform: translateX(-50%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.psc-level-marker--on {
+    color: var(--green);
+}
+
+.psc-level-marker--off {
+    color: var(--red);
+}
+
+/* 液位条 */
+.psc-level-bar {
+    position: relative;
+    width: 100%;
+    height: 18px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 3px;
+    border: 1px solid rgba(0, 212, 240, 0.15);
+    overflow: visible;
+    flex-shrink: 0;
+}
+
+.psc-level-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, rgba(0, 180, 220, 0.6), rgba(0, 220, 255, 0.4));
+    border-radius: 2px;
+    transition: width 0.5s ease;
+    min-width: 0;
+}
+
+.psc-level-bar-fill--online {
+    background: linear-gradient(90deg, rgba(0, 180, 220, 0.6), rgba(0, 220, 255, 0.4));
+}
+
+.psc-level-bar-fill--alarm {
+    background: linear-gradient(90deg, rgba(240, 100, 60, 0.6), rgba(240, 64, 80, 0.4));
+}
+
+.psc-level-bar-fill--offline {
+    background: linear-gradient(90deg, rgba(74, 88, 104, 0.6), rgba(60, 75, 90, 0.4));
+}
+
+/* 液位条刻度线 */
+.psc-level-bar-tick {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    height: 100%;
+    z-index: 2;
+}
+
+.psc-level-bar-tick-line {
+    width: 1px;
+    height: 100%;
+}
+
+.psc-level-bar-tick--on {
+    background: rgba(0, 200, 100, 0.8);
+}
+
+.psc-level-bar-tick--off {
+    background: rgba(240, 64, 80, 0.8);
+}
+
+/* ========== 泵区域 ========== */
+.psc-pump {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.psc-pump-icons {
+    display: flex;
+    flex-direction: row;
+    gap: 2px;
+    justify-content: center;
+    align-items: flex-start;
+    flex-shrink: 0;
+}
+
+.psc-pump-icon-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+}
+
+.psc-pump-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.psc-ps-run {
+    color: var(--red);
+}
+
+.psc-ps-stop {
+    color: var(--green);
+}
+
+.psc-ps-fault {
+    color: var(--yellow);
+}
+
+.psc-ps-offline {
+    color: var(--offline);
+}
+
+.psc-pump-freq {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-align: center;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+.psc-pump-freq small {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-left: 1px;
+}
+
+.psc-pump-divider {
+    width: 60%;
+    height: 1px;
+    background: rgba(0, 212, 240, 0.25);
+    margin: 1px auto;
+}
+
+.psc-pump-runtime-title {
+    font-size: 9px;
+    color: var(--text-muted);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.psc-pump-runtime-row {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.psc-pump-runtime-val {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    text-align: center;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 6px rgba(0, 212, 240, 0.3);
+    flex: 1;
+    min-width: 0;
+}

@@ -1,0 +1,86 @@
+@page "/pump-stations"
+@rendermode InteractiveServer
+@using IndustrialWebScada.Application
+@using IndustrialWebScada.Core.Configuration
+@using IndustrialWebScada.Core.Models
+@using IndustrialWebScada.Web.Components.Shared
+@inject PumpStationService PumpService
+@inject ScadaConfig Config
+@inject TagValueNotifier Notifier
+@implements IDisposable
+
+<PageTitle>泵站列表 - SCADA</PageTitle>
+
+<div class="detail-header">
+    <h4>泵站列表</h4>
+    <span style="font-size:0.85rem;color:var(--text-muted);">
+        共 @_stations.Count 个泵站 | 刷新: @_lastRefresh
+    </span>
+</div>
+
+<div class="station-list-grid">
+    @foreach (var station in _stations)
+    {
+        <a class="station-list-item" href="/pump-stations/@station.DeviceId">
+            <div class="station-list-info">
+                <h5>@station.Name</h5>
+                <div class="station-list-meta">
+                    液位: @station.CurrentLevel.ToString("F2") m
+                    | 模式: @station.ControlModeText
+                    | 运行: @station.RunningCount / 故障: @station.FaultCount
+                </div>
+            </div>
+            <div class="station-list-status">
+                @foreach (var pump in station.Pumps)
+                {
+                    <PumpSvgIcon State="pump.State" PumpIndex="pump.PumpIndex" ShowDetails="false" />
+                }
+            </div>
+        </a>
+    }
+</div>
+
+@code {
+    private List<PumpStationViewModel> _stations = new();
+    private string _lastRefresh = "--";
+    private List<string> _stationDeviceIds = new();
+
+    private const string SubscriptionKey = "PumpStationList";
+    private Timer? _safetyTimer;
+
+    protected override void OnInitialized()
+    {
+        _stationDeviceIds = Config.Devices
+            .Where(d => d.DeviceId.StartsWith("Station"))
+            .Select(d => d.DeviceId)
+            .OrderBy(d => d)
+            .ToList();
+
+        RefreshData();
+        Notifier.Subscribe(SubscriptionKey, OnDataChanged);
+
+        _safetyTimer = new Timer(_ =>
+        {
+            RefreshData();
+            InvokeAsync(StateHasChanged);
+        }, null, 2000, 2000);
+    }
+
+    private void OnDataChanged()
+    {
+        RefreshData();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void RefreshData()
+    {
+        _stations = PumpService.GetAllStations(_stationDeviceIds);
+        _lastRefresh = DateTime.Now.ToString("HH:mm:ss");
+    }
+
+    public void Dispose()
+    {
+        Notifier.Unsubscribe(SubscriptionKey);
+        _safetyTimer?.Dispose();
+    }
+}

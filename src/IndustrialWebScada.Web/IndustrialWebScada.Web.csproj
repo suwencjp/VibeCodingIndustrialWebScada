@@ -15,4 +15,11 @@
     <ProjectReference Include="..\IndustrialWebScada.BackgroundServices\IndustrialWebScada.BackgroundServices.csproj" />
   </ItemGroup>
 
+  <!-- 将项目根目录下的 config 文件夹复制到输出目录 -->
+  <ItemGroup>
+    <Content Include="..\..\config\**\*" Link="config\%(RecursiveDir)%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

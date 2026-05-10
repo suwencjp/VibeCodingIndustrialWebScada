@@ -1,0 +1,109 @@
+{
+  "devices": [
+    {
+      "deviceId": "Station01",
+      "name": "东风泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 502, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station02",
+      "name": "西湖泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 503, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station03",
+      "name": "南湖泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 504, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station04",
+      "name": "北山泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 505, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station05",
+      "name": "东江泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 506, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station06",
+      "name": "西河泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 507, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station07",
+      "name": "南山泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 508, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station08",
+      "name": "北海泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 509, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station09",
+      "name": "中港泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 510, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station10",
+      "name": "长河泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 511, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station11",
+      "name": "金沙泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 512, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station12",
+      "name": "银湖泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 513, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station13",
+      "name": "明珠泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 514, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station14",
+      "name": "龙岗泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 515, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    },
+    {
+      "deviceId": "Station15",
+      "name": "凤岗泵站",
+      "template": "pump-station",
+      "modbusTcp": { "host": "127.0.0.1", "port": 516, "unitId": 1, "timeoutMs": 3000, "retryCount": 3 },
+      "enableScan": true
+    }
+  ]
+}

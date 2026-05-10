@@ -1,0 +1,355 @@
+@page "/pump-stations/{StationId}"
+@rendermode InteractiveServer
+@using IndustrialWebScada.Application
+@using IndustrialWebScada.Core.Configuration
+@using IndustrialWebScada.Core.Models
+@using IndustrialWebScada.Web.Components.Shared
+@inject PumpStationService PumpService
+@inject ScadaConfig Config
+@inject TagValueNotifier Notifier
+@implements IDisposable
+
+<PageTitle>@(_station?.Name ?? "泵站详情") - SCADA</PageTitle>
+
+@if (_station == null)
+{
+    <div style="display:flex;align-items:center;justify-content:center;height:60vh;">
+        <div style="text-align:center;color:var(--text-muted);">
+            <svg width="40" height="40" viewBox="0 0 40 40">
+                <circle cx="20" cy="20" r="16" fill="none" stroke="var(--border)" stroke-width="2"/>
+                <circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="25 25">
+                    <animateTransform attributeName="transform" type="rotate" from="0 20 20" to="360 20 20" dur="1s" repeatCount="indefinite"/>
+                </circle>
+            </svg>
+            <p style="margin-top:0.5rem;font-size:0.85rem;">加载中...</p>
+        </div>
+    </div>
+    return;
+}
+
+@* 顶部信息栏 *@
+<div class="detail-top-bar">
+    <div style="display:flex;align-items:center;gap:0.8rem;">
+        <a class="back-btn" href="/pump-stations">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+                <path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="2" fill="none"/>
+            </svg>
+            返回
+        </a>
+        <h4 style="margin:0;font-size:1.2rem;color:var(--text-primary);">@_station.Name</h4>
+    </div>
+    
+    <div class="detail-status-items">
+        <div class="detail-status-item">
+            <div class="detail-status-value" style="color:var(--accent);">@_station.CurrentLevel.ToString("F2") m</div>
+            <div class="detail-status-label">当前液位</div>
+        </div>
+        <div class="detail-status-item">
+            <div class="detail-status-value">@_station.ControlModeText</div>
+            <div class="detail-status-label">控制模式</div>
+        </div>
+        <div class="detail-status-item">
+            <div class="detail-status-value" style="color:var(--green);">@_station.RunningCount</div>
+            <div class="detail-status-label">运行泵数</div>
+        </div>
+        <div class="detail-status-item">
+            <div class="detail-status-value" style="color:@(_station.HasFault ? "var(--yellow)" : "var(--text-muted)");">
+                @(_station.HasFault ? "故障" : "正常")
+            </div>
+            <div class="detail-status-label">报警状态</div>
+        </div>
+    </div>
+</div>
+
+@* 主体：液位 + 泵组 *@
+<div class="detail-main-layout">
+    @* 左侧：液位 *@
+    <div class="detail-level-section">
+        <div class="level-section-header">
+            <h5>液位监控</h5>
+            <span style="font-size:0.75rem;color:var(--text-muted);">量程: @_station.LevelRange.ToString("F2") m</span>
+        </div>
+        
+        <div class="large-level-container">
+            <WaterLevelTank Title="当前液位"
+                           CurrentValue="@_station.CurrentLevel"
+                           MaxValue="@_station.LevelRange"
+                           Unit="m"
+                           IsOverLimit="@(_station.CurrentLevel >= _station.LevelPumpOn[0])"
+                           ShowLegend="true"
+                           Marks="@_levelMarks" />
+        </div>
+        
+        <div class="level-info-cards">
+            <div class="level-info-card">
+                <div class="level-info-label">启泵液位</div>
+                <div class="level-info-value" style="color:var(--green);">@_station.LevelPumpOn[0].ToString("F2") m</div>
+            </div>
+            <div class="level-info-card">
+                <div class="level-info-label">停泵液位</div>
+                <div class="level-info-value" style="color:var(--red);">@_station.LevelPumpOff[0].ToString("F2") m</div>
+            </div>
+            <div class="level-info-card">
+                <div class="level-info-label">液位量程</div>
+                <div class="level-info-value">@_station.LevelRange.ToString("F2") m</div>
+            </div>
+            <div class="level-info-card">
+                <div class="level-info-label">当前状态</div>
+                <div class="level-info-value" style="color:@(_station.CurrentLevel >= _station.LevelPumpOn[0] ? "var(--yellow)" : "var(--green)");">
+                    @(_station.CurrentLevel >= _station.LevelPumpOn[0] ? "达到启泵" : "正常")
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* 右侧：泵组 *@
+    <div class="detail-pumps-section">
+        <div class="pumps-section-header">
+            <h5>泵组状态</h5>
+            <span style="font-size:0.75rem;color:var(--text-muted);">4台离心泵</span>
+        </div>
+        
+        <div class="pumps-grid">
+            @foreach (var pump in _station.Pumps)
+            {
+                <div class="pump-device-card">
+                    <div class="pump-device-header">
+                        <div class="pump-device-icon">
+                            <PumpSvgIcon State="pump.State" PumpIndex="pump.PumpIndex" ShowDetails="false" />
+                        </div>
+                        <div class="pump-device-info">
+                            <div class="pump-device-name">泵 @pump.PumpIndex</div>
+                            <div class="pump-device-status" style="color:@PumpStatusHelper.GetStatusColor(pump.State);">
+                                @PumpStatusHelper.GetStatusText(pump.State)
+                            </div>
+                        </div>
+                        <div class="pump-device-freq">
+                            <span style="font-size:0.85rem;font-weight:600;color:var(--accent);">@pump.FrequencyFeedback.ToString("F1")</span>
+                            <span style="font-size:0.6rem;color:var(--text-muted);">Hz</span>
+                        </div>
+                    </div>
+                    
+                    <div class="pump-device-data">
+                        <div class="pump-data-row">
+                            <span class="pump-data-label">运行时间</span>
+                            <span class="pump-data-value">@pump.CurrentRunTimeDisplay</span>
+                        </div>
+                        <div class="pump-data-row">
+                            <span class="pump-data-label">累计时间</span>
+                            <span class="pump-data-value">@pump.AccRunTimeDisplay</span>
+                        </div>
+                        <div class="pump-data-row">
+                            <span class="pump-data-label">电量</span>
+                            <span class="pump-data-value">@pump.Kwh.ToString("F1") kWh</span>
+                        </div>
+                        <div class="pump-data-row">
+                            <span class="pump-data-label">远控状态</span>
+                            <span class="pump-data-value @(pump.RemoteControl ? "good" : "bad")">@(pump.RemoteControl ? "是" : "否")</span>
+                        </div>
+                        <div class="pump-data-row">
+                            <span class="pump-data-label">变频状态</span>
+                            <span class="pump-data-value @(pump.VfdRunning ? "good" : "")">@(pump.VfdRunning ? "运行" : "停止")</span>
+                        </div>
+                        <div class="pump-data-row">
+                            <span class="pump-data-label">故障状态</span>
+                            <span class="pump-data-value @(pump.PumpFault || pump.VfdFault ? "bad" : "good")">
+                                @(pump.PumpFault || pump.VfdFault ? "有故障" : "无故障")
+                            </span>
+                        </div>
+                    </div>
+                    
+                    @* 控制按钮 *@
+                    <div class="pump-device-controls">
+                        <button class="pump-ctrl-btn start" @onclick="() => OnStartPump(pump.PumpIndex)">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                <polygon points="2,1 10,6 2,11"/>
+                            </svg>
+                            启动
+                        </button>
+                        <button class="pump-ctrl-btn stop" @onclick="() => OnStopPump(pump.PumpIndex)">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                <rect x="2" y="2" width="8" height="8" rx="1"/>
+                            </svg>
+                            停止
+                        </button>
+                        <button class="pump-ctrl-btn reset" @onclick="() => OnResetAccTime(pump.PumpIndex)">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3">
+                                <path d="M6 1.5A4.5 4.5 0 1 1 1.5 6"/>
+                                <path d="M6 1.5L8.5 1.5L8.5 4"/>
+                            </svg>
+                            清零
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* 底部：趋势图 + 参数 *@
+<div class="detail-bottom-section">
+    <div class="trend-chart-section">
+        <LevelTrendChart StationId="@StationId" />
+    </div>
+    
+    <div class="params-section">
+        <h5 style="margin-bottom:0.8rem;color:var(--text-secondary);font-size:0.95rem;">系统参数</h5>
+        <div class="params-grid">
+            <div class="param-item">
+                <div class="param-label">泵控制数量</div>
+                <div class="param-value">@_station.PumpNum</div>
+            </div>
+            <div class="param-item">
+                <div class="param-label">定时切换时间</div>
+                <div class="param-value">@_station.PumpSwitchTime min</div>
+            </div>
+            <div class="param-item">
+                <div class="param-label">启动超时</div>
+                <div class="param-value">@_station.StartFeedbackTimeout s</div>
+            </div>
+            <div class="param-item">
+                <div class="param-label">控制模式</div>
+                <div class="param-value">@_station.ControlModeText</div>
+            </div>
+            <div class="param-item">
+                <div class="param-label">液位量程</div>
+                <div class="param-value">@_station.LevelRange.ToString("F2") m</div>
+            </div>
+            <div class="param-item">
+                <div class="param-label">延时启动</div>
+                <div class="param-value">@_station.DelayTime s</div>
+            </div>
+        </div>
+        
+        @* 模式控制 *@
+        <div class="mode-control-section">
+            <h5 style="margin-bottom:0.6rem;color:var(--text-secondary);font-size:0.95rem;">模式控制</h5>
+            <div class="mode-control-buttons">
+                <button class="mode-ctrl-btn @(_station.ControlMode == 0 ? "active" : "")" @onclick="() => OnSetControlMode(0)">
+                    手动模式
+                </button>
+                <button class="mode-ctrl-btn @(_station.ControlMode == 1 ? "active" : "")" @onclick="() => OnSetControlMode(1)">
+                    水位控制
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* 操作反馈 *@
+@if (!string.IsNullOrEmpty(_feedbackMessage))
+{
+    <div class="feedback-message @(_feedbackSuccess ? "feedback-success" : "feedback-error")">
+        @_feedbackMessage
+    </div>
+}
+
+@code {
+    [Parameter] public string StationId { get; set; } = "";
+    [Inject] private IPumpStationCommandService? CommandService { get; set; }
+    [Inject] private ILogger<PumpStationDetail> Logger { get; set; } = default!;
+
+    private PumpStationViewModel? _station;
+    private string _feedbackMessage = "";
+    private bool _feedbackSuccess;
+    private List<WaterLevelTank.LevelMark> _levelMarks = new();
+
+    private string SubscriptionKey => $"Detail_{StationId}";
+
+    private Timer? _safetyTimer;
+
+    protected override void OnInitialized()
+    {
+        RefreshData();
+        Notifier.Subscribe(SubscriptionKey, OnDataChanged);
+
+        _safetyTimer = new Timer(_ =>
+        {
+            RefreshData();
+            InvokeAsync(StateHasChanged);
+        }, null, 2000, 2000);
+    }
+
+    private void OnDataChanged()
+    {
+        RefreshData();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void RefreshData()
+    {
+        _station = PumpService.GetStation(StationId);
+        if (_station != null) BuildLevelMarks();
+    }
+
+    private void BuildLevelMarks()
+    {
+        if (_station == null) return;
+        _levelMarks = new List<WaterLevelTank.LevelMark>();
+        for (int i = 0; i < 4; i++)
+        {
+            _levelMarks.Add(new WaterLevelTank.LevelMark
+            {
+                Value = _station.LevelPumpOn[i],
+                Label = $"启泵{i + 1}",
+                IsStart = true
+            });
+            _levelMarks.Add(new WaterLevelTank.LevelMark
+            {
+                Value = _station.LevelPumpOff[i],
+                Label = $"停泵{i + 1}",
+                IsStart = false
+            });
+        }
+    }
+
+    private void ShowFeedback(bool success, string message)
+    {
+        _feedbackSuccess = success;
+        _feedbackMessage = $"{DateTime.Now:HH:mm:ss} - {message}";
+        StateHasChanged();
+        _ = Task.Delay(3000).ContinueWith(_ =>
+        {
+            _feedbackMessage = "";
+            InvokeAsync(StateHasChanged);
+        });
+    }
+
+    private async Task OnStartPump(int pumpIndex)
+    {
+        if (CommandService == null) { ShowFeedback(false, "控制服务未注册"); return; }
+        Logger.LogInformation("操作: 启动泵站 {Station} 泵{Pump}", StationId, pumpIndex);
+        var result = await CommandService.StartPumpAsync(StationId, pumpIndex);
+        ShowFeedback(result.Success, result.Message);
+    }
+
+    private async Task OnStopPump(int pumpIndex)
+    {
+        if (CommandService == null) { ShowFeedback(false, "控制服务未注册"); return; }
+        Logger.LogInformation("操作: 停止泵站 {Station} 泵{Pump}", StationId, pumpIndex);
+        var result = await CommandService.StopPumpAsync(StationId, pumpIndex);
+        ShowFeedback(result.Success, result.Message);
+    }
+
+    private async Task OnResetAccTime(int pumpIndex)
+    {
+        if (CommandService == null) { ShowFeedback(false, "控制服务未注册"); return; }
+        Logger.LogInformation("操作: 清零泵站 {Station} 泵{Pump} 累计时间", StationId, pumpIndex);
+        var result = await CommandService.ResetAccTimeAsync(StationId, pumpIndex);
+        ShowFeedback(result.Success, result.Message);
+    }
+
+    private async Task OnSetControlMode(int mode)
+    {
+        if (CommandService == null) { ShowFeedback(false, "控制服务未注册"); return; }
+        Logger.LogInformation("操作: 切换泵站 {Station} 控制模式为 {Mode}", StationId, mode);
+        var result = await CommandService.SetControlModeAsync(StationId, mode);
+        ShowFeedback(result.Success, result.Message);
+    }
+
+    public void Dispose()
+    {
+        Notifier.Unsubscribe(SubscriptionKey);
+        _safetyTimer?.Dispose();
+    }
+}

@@ -45,7 +45,7 @@ public class TagValueStore
     }
 
     public TagValue? Get(string tagId)
-        => _values.TryGetValue(tagId, out var v) ? v.Clone() : null;
+        => _values.TryGetValue(tagId, out var v) ? v : null;
 
     public IReadOnlyDictionary<string, TagValue> GetAll()
         => new Dictionary<string, TagValue>(_values);
